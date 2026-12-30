@@ -103,14 +103,12 @@ set and `submit_payment` returning `alreadySettled: true` with `isError: false`.
 ## Build
 
 ```
+npm run typecheck --workspaces --if-present
 npm run build
 ```
 
-PASS. `npm run build` emits `packages/*/dist` and `apps/web/dist`
+Both PASS. `npm run build` emits `packages/*/dist` and `apps/web/dist`
 (688 modules, `dist/assets/index-BSQhqXZu.js` 885.51 kB / 207.07 kB gzip).
-`npm run typecheck --workspaces --if-present` is not clean in this run because
-`packages/cli/test/cli.test.ts` has a duplicate `fundVault` property in its
-mock object (TS1117).
 
 ## Live demo
 
