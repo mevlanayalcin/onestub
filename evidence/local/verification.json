@@ -1,7 +1,7 @@
 {
-  "schema": "aegispq.evidence.v1",
-  "generatedAt": "2026-12-30T16:35:54.867Z",
-  "commit": "8d7998f923c928de9d23f3aa61770b80722407c5",
+  "schema": "onestub.evidence.v1",
+  "generatedAt": "2026-12-30T19:36:17.057Z",
+  "commit": "173bcb6e576831b39b0810cfc54dc444005a6cf9",
   "environment": {
     "platform": "linux",
     "node": "v26.15.0",
@@ -15,114 +15,114 @@
       "check": "contract tests",
       "status": "PASS",
       "command": "cargo test --workspace --offline",
-      "durationMs": 5717,
-      "output": "running 8 tests\ntest test::test_fleet_replay_and_expiry_rejected ... ok\ntest test::test_register_and_rotate_requires_both_factors ... ok\ntest test::test_propose_upgrade_requires_fresh_owner_proof ... ok\ntest test::test_early_upgrade_execute_rejected ... ok\ntest test::test_forced_upgrade_rejected ... ok\ntest test::test_register_over_existing_tag_rejected ... ok\ntest test::test_executable_ref_archive_requires_and_mode ... ok\ntest test::test_deploy_constructor_args_substitution_rejected ... ok\n\ntest result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s\n\n\nrunning 5 tests\ntest test::timestamps_are_recorded_from_the_ledger ... ok\ntest test::receipt_requires_payer_vault_authorization ... ok\ntest test::wrong_token_and_non_positive_amount_are_rejected ... ok\ntest test::receipt_is_written_once_and_readable_by_anyone ... ok\ntest test::redeem_proves_the_merchant_controls_settled_funds ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n\nrunning 36 tests\ntest test::domain_context_vector_matches_sdk ... ok\ntest test::settlement_reports_the_merchant_receipt ... ok\ntest test::merchant_refusal_reverts_the_settlement ... ok\ntest test::settlement_pays_a_contract_without_a_receipt_book_once ... ok\ntest test::test_create_contract_context_blocked ... ok\ntest test::settlement_never_charges_an_agent_for_code_rent ... ok\ntest test::failed_transfer_leaves_budget_and_payable_state_unchanged ... ok\ntest test::test_executable_pin_requires_root ... ok\ntest test::test_expired_session_rejected ... ok\ntest test::test_first_write_lifts_ttl_above_network_minimum ... ok\ntest test::test_muxed_id_collision_isolated ... ok\ntest test::test_delegate_admin_escalation_blocked ... ok\ntest test::delegated_duplicate_rejected_across_two_independent_workers ... ok\ntest test::test_muxed_strkey_validation ... ok\ntest test::test_arithmetic_overflow_is_rejected_not_wrapped ... ok\ntest test::revoke_before_settlement_blocks_the_signed_request ... ok\ntest test::one_invoice_two_workers_one_debit ... ok\ntest test::test_delegate_list_tamper_rejected ... ok\ntest test::test_agent_not_on_invoice_cannot_settle ... ok\ntest test::test_level_confusion_rejected ... ok\ntest test::test_replay_cross_network_rejected ... ok\ntest test::reapproval_cannot_reset_paid_state ... ok\ntest test::test_unknown_delegate_cannot_settle ... ok\ntest test::test_frozen_session_rejected_same_ledger ... ok\ntest test::test_replay_cross_vault_rejected ... ok\ntest test::delegated_settlement_is_real_signed_enforcement ... ok\ntest test::test_epoch_window_boundary ... ok\ntest test::test_invoice_terms_are_bound ... ok\ntest test::test_hybrid_and_mode_enforced ... ok\ntest test::test_per_tx_cap_enforced ... ok\ntest test::test_settlement_above_high_value_requires_root ... ok\ntest test::test_ttl_extension_at_boundary ... ok\ntest test::test_muxed_none_and_max_are_distinct_invoices ... ok\ntest test::proptest_epoch_24h_limit_holds ... ok\ntest test::proptest_per_tx_cap_never_exceeded ... ok\ntest test::proptest_no_arithmetic_overflow ... ok\n\ntest result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.16s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n   Compiling aegis-vault v0.1.0 (./contracts/aegis-vault)\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.78s\n     Running unittests src/lib.rs (target/debug/build/aegis-fleet/549c516466fabc75/out/aegis_fleet-549c516466fabc75)\n     Running unittests src/lib.rs (target/debug/build/aegis-merchant/82b2f89c074ae8e2/out/aegis_merchant-82b2f89c074ae8e2)\n     Running unittests src/lib.rs (target/debug/build/aegis-vault/84d5a7c1e9cdea29/out/aegis_vault-84d5a7c1e9cdea29)\n   Doc-tests aegis_fleet\n   Doc-tests aegis_merchant\n   Doc-tests aegis_vault"
+      "durationMs": 2865,
+      "output": "running 8 tests\ntest test::test_fleet_replay_and_expiry_rejected ... ok\ntest test::test_propose_upgrade_requires_fresh_owner_proof ... ok\ntest test::test_register_and_rotate_requires_both_factors ... ok\ntest test::test_early_upgrade_execute_rejected ... ok\ntest test::test_deploy_constructor_args_substitution_rejected ... ok\ntest test::test_register_over_existing_tag_rejected ... ok\ntest test::test_forced_upgrade_rejected ... ok\ntest test::test_executable_ref_archive_requires_and_mode ... ok\n\ntest result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s\n\n\nrunning 5 tests\ntest test::wrong_token_and_non_positive_amount_are_rejected ... ok\ntest test::receipt_requires_payer_vault_authorization ... ok\ntest test::timestamps_are_recorded_from_the_ledger ... ok\ntest test::redeem_proves_the_merchant_controls_settled_funds ... ok\ntest test::receipt_is_written_once_and_readable_by_anyone ... ok\n\ntest result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s\n\n\nrunning 36 tests\ntest test::domain_context_vector_matches_sdk ... ok\ntest test::settlement_pays_a_contract_without_a_receipt_book_once ... ok\ntest test::merchant_refusal_reverts_the_settlement ... ok\ntest test::settlement_reports_the_merchant_receipt ... ok\ntest test::failed_transfer_leaves_budget_and_payable_state_unchanged ... ok\ntest test::test_agent_not_on_invoice_cannot_settle ... ok\ntest test::test_delegate_list_tamper_rejected ... ok\ntest test::settlement_never_charges_an_agent_for_code_rent ... ok\ntest test::test_executable_pin_requires_root ... ok\ntest test::test_create_contract_context_blocked ... ok\ntest test::test_delegate_admin_escalation_blocked ... ok\ntest test::revoke_before_settlement_blocks_the_signed_request ... ok\ntest test::delegated_duplicate_rejected_across_two_independent_workers ... ok\ntest test::test_expired_session_rejected ... ok\ntest test::test_muxed_strkey_validation ... ok\ntest test::test_level_confusion_rejected ... ok\ntest test::test_muxed_id_collision_isolated ... ok\ntest test::one_invoice_two_workers_one_debit ... ok\ntest test::test_replay_cross_network_rejected ... ok\ntest test::reapproval_cannot_reset_paid_state ... ok\ntest test::test_first_write_lifts_ttl_above_network_minimum ... ok\ntest test::test_replay_cross_vault_rejected ... ok\ntest test::test_frozen_session_rejected_same_ledger ... ok\ntest test::delegated_settlement_is_real_signed_enforcement ... ok\ntest test::test_arithmetic_overflow_is_rejected_not_wrapped ... ok\ntest test::test_unknown_delegate_cannot_settle ... ok\ntest test::test_hybrid_and_mode_enforced ... ok\ntest test::test_invoice_terms_are_bound ... ok\ntest test::test_settlement_above_high_value_requires_root ... ok\ntest test::test_ttl_extension_at_boundary ... ok\ntest test::test_muxed_none_and_max_are_distinct_invoices ... ok\ntest test::test_epoch_window_boundary ... ok\ntest test::test_per_tx_cap_enforced ... ok\ntest test::proptest_epoch_24h_limit_holds ... ok\ntest test::proptest_no_arithmetic_overflow ... ok\ntest test::proptest_per_tx_cap_never_exceeded ... ok\n\ntest result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n\nrunning 0 tests\n\ntest result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s\n\n    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s\n     Running unittests src/lib.rs (target/debug/build/onestub-fleet/39c31c16628a2fa8/out/onestub_fleet-39c31c16628a2fa8)\n     Running unittests src/lib.rs (target/debug/build/onestub-merchant/b7a53a348a98d8d4/out/onestub_merchant-b7a53a348a98d8d4)\n     Running unittests src/lib.rs (target/debug/build/onestub-vault/e1b48616222c48d9/out/onestub_vault-e1b48616222c48d9)\n   Doc-tests onestub_fleet\n   Doc-tests onestub_merchant\n   Doc-tests onestub_vault"
     },
     {
       "check": "contract clippy",
       "status": "PASS",
       "command": "cargo clippy --workspace --all-targets --offline -- -D warnings",
-      "durationMs": 1013,
-      "output": "Checking aegis-vault v0.1.0 (./contracts/aegis-vault)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.95s"
+      "durationMs": 2514,
+      "output": "Checking onestub-merchant v0.1.0 (./contracts/onestub-merchant)\n    Checking onestub-fleet v0.1.0 (./contracts/onestub-fleet)\n    Checking onestub-vault v0.1.0 (./contracts/onestub-vault)\n    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.44s"
     },
     {
       "check": "threat matrix",
       "status": "PASS",
       "command": "node tests/threat-matrix.mjs",
-      "durationMs": 34,
+      "durationMs": 31,
       "output": "PASS  test_replay_cross_network_rejected\nPASS  test_replay_cross_vault_rejected\nPASS  test_level_confusion_rejected\nPASS  test_hybrid_and_mode_enforced\nPASS  test_delegate_admin_escalation_blocked\nPASS  test_create_contract_context_blocked\nPASS  test_delegate_list_tamper_rejected\nPASS  proptest_per_tx_cap_never_exceeded\nPASS  proptest_epoch_24h_limit_holds\nPASS  test_expired_session_rejected\nPASS  test_frozen_session_rejected_same_ledger\nPASS  test_muxed_id_collision_isolated\nPASS  test_muxed_strkey_validation\nPASS  test_forced_upgrade_rejected\nPASS  test_early_upgrade_execute_rejected\nPASS  test_executable_ref_archive_requires_and_mode\nPASS  test_first_write_lifts_ttl_above_network_minimum\nPASS  proptest_no_arithmetic_overflow\nPASS  test_fleet_replay_and_expiry_rejected\nPASS  test_register_over_existing_tag_rejected\nPASS  test_deploy_constructor_args_substitution_rejected\n\n21 matrix IDs, 0 missing\nPASS  one_invoice_two_workers_one_debit\nPASS  delegated_duplicate_rejected_across_two_independent_workers\nPASS  failed_transfer_leaves_budget_and_payable_state_unchanged\nPASS  reapproval_cannot_reset_paid_state\nPASS  revoke_before_settlement_blocks_the_signed_request\nPASS  test_muxed_none_and_max_are_distinct_invoices\n\n6 vertical-slice IDs, 0 missing"
     },
     {
       "check": "SDK tests",
       "status": "PASS",
-      "command": "npm test -w @aegispq/sdk",
-      "durationMs": 1051,
-      "output": "> @aegispq/sdk@0.1.0 test\n> vitest run\n\n\n RUN  v2.1.8 ./packages/sdk\n\n ✓ test/scval.test.ts (5 tests) 5ms\n ✓ test/muxed.receipt.test.ts (8 tests) 8ms\n ✓ test/tx.test.ts (3 tests) 46ms\n ✓ test/crypto.test.ts (11 tests) 71ms\n ✓ test/rpc.test.ts (1 test) 73ms\n ✓ test/pay.test.ts (8 tests) 56ms\n ✓ test/live.test.ts (3 tests) 79ms\n ✓ test/policy.test.ts (20 tests) 12ms\n\n Test Files  8 passed (8)\n      Tests  59 passed (59)\n   Start at  19:35:37\n   Duration  778ms (transform 244ms, setup 0ms, collect 3.07s, tests 349ms, environment 2ms, prepare 667ms)"
+      "command": "npm test -w @onestub/sdk",
+      "durationMs": 1134,
+      "output": "> @onestub/sdk@0.1.0 test\n> vitest run\n\n\n RUN  v2.1.8 ./packages/sdk\n\n ✓ test/scval.test.ts (5 tests) 9ms\n ✓ test/muxed.receipt.test.ts (8 tests) 12ms\n ✓ test/rpc.test.ts (1 test) 61ms\n ✓ test/tx.test.ts (3 tests) 51ms\n ✓ test/pay.test.ts (8 tests) 49ms\n ✓ test/crypto.test.ts (11 tests) 52ms\n ✓ test/policy.test.ts (20 tests) 5ms\n ✓ test/live.test.ts (3 tests) 84ms\n\n Test Files  8 passed (8)\n      Tests  59 passed (59)\n   Start at  22:35:54\n   Duration  845ms (transform 373ms, setup 0ms, collect 3.33s, tests 324ms, environment 2ms, prepare 582ms)"
     },
     {
       "check": "CLI tests",
       "status": "PASS",
-      "command": "npm test -w @aegispq/cli",
-      "durationMs": 1143,
-      "output": "> @aegispq/cli@0.1.0 test\n> vitest run\n\n\n RUN  v2.1.8 ./packages/cli\n\n ✓ test/cli.test.ts (26 tests) 117ms\n\n Test Files  1 passed (1)\n      Tests  26 passed (26)\n   Start at  19:35:38\n   Duration  839ms (transform 229ms, setup 0ms, collect 465ms, tests 117ms, environment 0ms, prepare 98ms)"
+      "command": "npm test -w @onestub/cli",
+      "durationMs": 1242,
+      "output": "> @onestub/cli@0.1.0 test\n> vitest run\n\n\n RUN  v2.1.8 ./packages/cli\n\n ✓ test/cli.test.ts (26 tests) 150ms\n\n Test Files  1 passed (1)\n      Tests  26 passed (26)\n   Start at  22:35:55\n   Duration  895ms (transform 205ms, setup 0ms, collect 457ms, tests 150ms, environment 0ms, prepare 63ms)"
     },
     {
       "check": "MCP tests",
       "status": "PASS",
-      "command": "npm test -w @aegispq/mcp",
-      "durationMs": 1560,
-      "output": "> @aegispq/mcp@0.1.0 test\n> vitest run\n\n\n RUN  v2.1.8 ./packages/mcp\n\n ✓ test/mcp.test.ts (23 tests) 606ms\n   ✓ stdio framing > serves initialize and tools/list over stdin 506ms\n\n Test Files  1 passed (1)\n      Tests  23 passed (23)\n   Start at  19:35:39\n   Duration  1.23s (transform 166ms, setup 0ms, collect 363ms, tests 606ms, environment 0ms, prepare 92ms)"
+      "command": "npm test -w @onestub/mcp",
+      "durationMs": 1929,
+      "output": "> @onestub/mcp@0.1.0 test\n> vitest run\n\n\n RUN  v2.1.8 ./packages/mcp\n\n ✓ test/mcp.test.ts (23 tests) 906ms\n   ✓ stdio framing > serves initialize and tools/list over stdin 805ms\n\n Test Files  1 passed (1)\n      Tests  23 passed (23)\n   Start at  22:35:56\n   Duration  1.56s (transform 154ms, setup 0ms, collect 371ms, tests 906ms, environment 0ms, prepare 71ms)"
     },
     {
       "check": "web tests",
       "status": "PASS",
-      "command": "npm test -w @aegispq/web",
-      "durationMs": 607,
-      "output": "> @aegispq/web@0.1.0 test\n> vitest run\n\n\n RUN  v2.1.8 ./apps/web\n\n ✓ test/story.test.ts (4 tests) 2ms\n\n Test Files  1 passed (1)\n      Tests  4 passed (4)\n   Start at  19:35:41\n   Duration  317ms (transform 27ms, setup 0ms, collect 22ms, tests 2ms, environment 0ms, prepare 60ms)"
+      "command": "npm test -w @onestub/web",
+      "durationMs": 717,
+      "output": "> @onestub/web@0.1.0 test\n> vitest run\n\n\n RUN  v2.1.8 ./apps/web\n\n ✓ test/story.test.ts (4 tests) 7ms\n\n Test Files  1 passed (1)\n      Tests  4 passed (4)\n   Start at  22:35:58\n   Duration  328ms (transform 43ms, setup 0ms, collect 35ms, tests 7ms, environment 0ms, prepare 89ms)"
     },
     {
       "check": "typecheck",
       "status": "PASS",
       "command": "npm run typecheck --workspaces --if-present",
-      "durationMs": 3715,
-      "output": "> @aegispq/cli@0.1.0 typecheck\n> tsc --noEmit\n\n\n> @aegispq/mcp@0.1.0 typecheck\n> tsc --noEmit\n\n\n> @aegispq/sdk@0.1.0 typecheck\n> tsc --noEmit\n\n\n> @aegispq/web@0.1.0 typecheck\n> tsc --noEmit"
+      "durationMs": 5116,
+      "output": "> @onestub/cli@0.1.0 typecheck\n> tsc --noEmit\n\n\n> @onestub/mcp@0.1.0 typecheck\n> tsc --noEmit\n\n\n> @onestub/sdk@0.1.0 typecheck\n> tsc --noEmit\n\n\n> @onestub/web@0.1.0 typecheck\n> tsc --noEmit"
     },
     {
       "check": "build",
       "status": "PASS",
       "command": "npm run build",
-      "durationMs": 5932,
-      "output": "> aegispq-stellar@0.1.0 build\n> npm run build -w @aegispq/sdk && npm run build --workspaces --if-present\n\n\n> @aegispq/sdk@0.1.0 build\n> tsc -p tsconfig.build.json\n\n\n> @aegispq/cli@0.1.0 build\n> tsc -p tsconfig.build.json\n\n\n> @aegispq/mcp@0.1.0 build\n> tsc -p tsconfig.build.json\n\n\n> @aegispq/sdk@0.1.0 build\n> tsc -p tsconfig.build.json\n\n\n> @aegispq/web@0.1.0 build\n> tsc --noEmit && vite build\n\nvite v6.0.7 building for production...\ntransforming...\n✓ 680 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                                                       0.68 kB │ gzip:   0.40 kB\ndist/assets/libre-franklin-vietnamese-wght-normal-DTJpi3oK.woff2      7.59 kB\ndist/assets/libre-franklin-cyrillic-wght-normal-se3OnFSl.woff2       15.86 kB\ndist/assets/libre-franklin-cyrillic-ext-wght-normal-BbRulJFC.woff2   21.62 kB\ndist/assets/libre-franklin-latin-ext-wght-normal-CeZZaleV.woff2      25.69 kB\ndist/assets/libre-franklin-latin-wght-normal-CLTz0ja0.woff2          29.29 kB\ndist/assets/client--46Lq8Ns.js                                       40.22 kB\ndist/assets/agent.worker-CsFWB2Xq.js                                656.40 kB\ndist/assets/index-CR_LJD0C.css                                        5.08 kB │ gzip:   1.90 kB\ndist/assets/utils-Bu-ooTJg.js                                         0.62 kB │ gzip:   0.39 kB\ndist/assets/merchant-CZ1gRIgI.js                                      9.19 kB │ gzip:   4.59 kB\ndist/assets/sac-spec-DbwpsrbI.js                                      9.79 kB │ gzip:   3.03 kB\ndist/assets/client-ES8Mf4U0.js                                       40.30 kB │ gzip:  12.07 kB\ndist/assets/vault-D2l1wL-k.js                                        52.82 kB │ gzip:  21.73 kB\ndist/assets/index-BhiingXJ.js                                       849.40 kB │ gzip: 198.01 kB\n✓ built in 1.97s\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
+      "durationMs": 8418,
+      "output": "> onestub@0.1.0 build\n> npm run build -w @onestub/sdk && npm run build --workspaces --if-present\n\n\n> @onestub/sdk@0.1.0 build\n> tsc -p tsconfig.build.json\n\n\n> @onestub/cli@0.1.0 build\n> tsc -p tsconfig.build.json\n\n\n> @onestub/mcp@0.1.0 build\n> tsc -p tsconfig.build.json\n\n\n> @onestub/sdk@0.1.0 build\n> tsc -p tsconfig.build.json\n\n\n> @onestub/web@0.1.0 build\n> tsc --noEmit && vite build\n\nvite v6.0.7 building for production...\ntransforming...\n✓ 680 modules transformed.\nrendering chunks...\ncomputing gzip size...\ndist/index.html                                                       0.68 kB │ gzip:   0.40 kB\ndist/assets/libre-franklin-vietnamese-wght-normal-DTJpi3oK.woff2      7.59 kB\ndist/assets/libre-franklin-cyrillic-wght-normal-se3OnFSl.woff2       15.86 kB\ndist/assets/libre-franklin-cyrillic-ext-wght-normal-BbRulJFC.woff2   21.62 kB\ndist/assets/libre-franklin-latin-ext-wght-normal-CeZZaleV.woff2      25.69 kB\ndist/assets/libre-franklin-latin-wght-normal-CLTz0ja0.woff2          29.29 kB\ndist/assets/client--46Lq8Ns.js                                       40.22 kB\ndist/assets/agent.worker-CsFWB2Xq.js                                656.40 kB\ndist/assets/index-CR_LJD0C.css                                        5.08 kB │ gzip:   1.90 kB\ndist/assets/utils-Bu-ooTJg.js                                         0.62 kB │ gzip:   0.39 kB\ndist/assets/merchant-bWtVgJer.js                                      9.19 kB │ gzip:   4.59 kB\ndist/assets/sac-spec-DbwpsrbI.js                                      9.79 kB │ gzip:   3.03 kB\ndist/assets/client-D1eoNqQI.js                                       40.30 kB │ gzip:  12.07 kB\ndist/assets/vault-BJmAHgrv.js                                        52.82 kB │ gzip:  21.73 kB\ndist/assets/index-DkDDRziz.js                                       849.39 kB │ gzip: 198.02 kB\n✓ built in 2.75s\n\n(!) Some chunks are larger than 500 kB after minification. Consider:\n- Using dynamic import() to code-split the application\n- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks\n- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit."
     },
     {
       "check": "offline vertical slice",
       "status": "PASS",
       "command": "node tests/vertical-slice.mjs",
-      "durationMs": 200,
-      "output": "PASS  worker B duplicate invoice 1 -> AlreadyPaid (22)\nPASS  worker B invoice 2 -> allowed\nPASS  frozen session -> SessionFrozen (15)\nPASS  1 receipt, at most one debit per invoice\nPASS  duplicate receipt bundle rejected\nPASS  one debit: spent is exactly 20000000 stroops (2.0000000 XLM Testnet)\nPASS  AlreadyPaid numeric code 22 matches contracts/aegis-vault/src/error.rs"
+      "durationMs": 234,
+      "output": "PASS  worker B duplicate invoice 1 -> AlreadyPaid (22)\nPASS  worker B invoice 2 -> allowed\nPASS  frozen session -> SessionFrozen (15)\nPASS  1 receipt, at most one debit per invoice\nPASS  duplicate receipt bundle rejected\nPASS  one debit: spent is exactly 20000000 stroops (2.0000000 XLM Testnet)\nPASS  AlreadyPaid numeric code 22 matches contracts/onestub-vault/src/error.rs"
     },
     {
       "check": "Protocol 30 local cost harness",
       "status": "PASS",
       "command": "node benches/protocol30-bench.mjs --json evidence/local/bench.json",
-      "durationMs": 430,
-      "output": "Protocol 30 authorization cost (local measurements)\n┌─────────┬──────────────────────────┬──────┬───────┬─────────┬───────────┬─────────┬───────────┐\n│ (index) │ variant                  │ pk B │ sig B │ entry B │ keygen ms │ sign ms │ verify ms │\n├─────────┼──────────────────────────┼──────┼───────┼─────────┼───────────┼─────────┼───────────┤\n│ 0       │ 'Ed25519 (account auth)' │ 32   │ 64    │ 480     │ '0.000'   │ '0.199' │ '0.918'   │\n│ 1       │ 'ML-DSA-44 + Ed25519'    │ 1312 │ 2420  │ 2908    │ '0.242'   │ '0.813' │ '0.206'   │\n│ 2       │ 'ML-DSA-65 + Ed25519'    │ 1952 │ 3309  │ 3800    │ '0.200'   │ '1.027' │ '0.211'   │\n│ 3       │ 'ML-DSA-87 + Ed25519'    │ 2592 │ 4627  │ 5116    │ '0.316'   │ '1.064' │ '0.342'   │\n└─────────┴──────────────────────────┴──────┴───────┴─────────┴───────────┴─────────┴───────────┘\nhost cost: not-attempted — set AEGISPQ_BENCH_RPC, AEGISPQ_BENCH_SOURCE and AEGISPQ_BENCH_VAULT to measure the host cost of a deployed vault\nwrote ./evidence/local/bench.json"
+      "durationMs": 630,
+      "output": "Protocol 30 authorization cost (local measurements)\n┌─────────┬──────────────────────────┬──────┬───────┬─────────┬───────────┬─────────┬───────────┐\n│ (index) │ variant                  │ pk B │ sig B │ entry B │ keygen ms │ sign ms │ verify ms │\n├─────────┼──────────────────────────┼──────┼───────┼─────────┼───────────┼─────────┼───────────┤\n│ 0       │ 'Ed25519 (account auth)' │ 32   │ 64    │ 480     │ '0.000'   │ '0.308' │ '1.401'   │\n│ 1       │ 'ML-DSA-44 + Ed25519'    │ 1312 │ 2420  │ 2908    │ '0.405'   │ '1.376' │ '0.288'   │\n│ 2       │ 'ML-DSA-65 + Ed25519'    │ 1952 │ 3309  │ 3800    │ '0.382'   │ '1.389' │ '0.324'   │\n│ 3       │ 'ML-DSA-87 + Ed25519'    │ 2592 │ 4627  │ 5116    │ '0.495'   │ '1.863' │ '0.514'   │\n└─────────┴──────────────────────────┴──────┴───────┴─────────┴───────────┴─────────┴───────────┘\nhost cost: not-attempted — set ONESTUB_BENCH_RPC, ONESTUB_BENCH_SOURCE and ONESTUB_BENCH_VAULT to measure the host cost of a deployed vault\nwrote ./evidence/local/bench.json"
     },
     {
-      "check": "stellar contract build: aegis-vault",
+      "check": "stellar contract build: onestub-vault",
       "status": "PASS",
-      "command": "stellar contract build --manifest-path contracts/aegis-vault/Cargo.toml",
-      "durationMs": 411,
-      "output": "ℹ️  CARGO_BUILD_RUSTFLAGS=--remap-path-prefix=~/.cargo/registry/src= SOROBAN_SDK_BUILD_SYSTEM_SUPPORTS_SPEC_SHAKING_V2=1 STELLAR_CLI_VERSION=30.0.1 cargo rustc --manifest-path=contracts/aegis-vault/Cargo.toml --crate-type=cdylib --target=wasm32v1-none --release\n    Finished `release` profile [optimized] target(s) in 0.16s\nℹ️  Build Summary:\n    Wasm File: target/wasm32v1-none/release/aegis_vault.wasm (39586 bytes optimized (original size was 44538 bytes))\n    Wasm Hash: 336ff1f43424f1d6c35ad2a5d3f0b96ba8e87fe5b9c98e7c7fa2b8ec9564fda7\n    Wasm Size: 39586 bytes optimized (original size was 44538 bytes)\n    Exported Functions: 23 found\n      • __check_auth\n      • __constructor\n      • approve_invoice\n      • deposit_muxed\n      • deposit_muxed_strkey\n      • detach_to_pinned_wasm\n      • freeze_session\n      • get_budget\n      • get_executable_mode\n      • get_invoice\n      • get_remaining\n      • get_session\n      • get_spent\n      • get_state\n      • is_paid\n      • muxed_balance\n      • register_session\n      • revoke_invoice\n      • revoke_session\n      • rotate_root\n      • set_budget\n      • set_high_value_threshold\n      • settle_invoice\n✅ Build Complete"
+      "command": "stellar contract build --manifest-path contracts/onestub-vault/Cargo.toml",
+      "durationMs": 383,
+      "output": "ℹ️  CARGO_BUILD_RUSTFLAGS=--remap-path-prefix=~/.cargo/registry/src= SOROBAN_SDK_BUILD_SYSTEM_SUPPORTS_SPEC_SHAKING_V2=1 STELLAR_CLI_VERSION=30.0.1 cargo rustc --manifest-path=contracts/onestub-vault/Cargo.toml --crate-type=cdylib --target=wasm32v1-none --release\n    Finished `release` profile [optimized] target(s) in 0.12s\nℹ️  Build Summary:\n    Wasm File: target/wasm32v1-none/release/onestub_vault.wasm (39590 bytes optimized (original size was 44542 bytes))\n    Wasm Hash: 6d4102997c65ab8e4947a3db5bc29909b1fd5aafdf8bc2834475daffbc587dbc\n    Wasm Size: 39590 bytes optimized (original size was 44542 bytes)\n    Exported Functions: 23 found\n      • __check_auth\n      • __constructor\n      • approve_invoice\n      • deposit_muxed\n      • deposit_muxed_strkey\n      • detach_to_pinned_wasm\n      • freeze_session\n      • get_budget\n      • get_executable_mode\n      • get_invoice\n      • get_remaining\n      • get_session\n      • get_spent\n      • get_state\n      • is_paid\n      • muxed_balance\n      • register_session\n      • revoke_invoice\n      • revoke_session\n      • rotate_root\n      • set_budget\n      • set_high_value_threshold\n      • settle_invoice\n✅ Build Complete"
     },
     {
-      "check": "stellar contract build: aegis-merchant",
+      "check": "stellar contract build: onestub-merchant",
       "status": "PASS",
-      "command": "stellar contract build --manifest-path contracts/aegis-merchant/Cargo.toml",
-      "durationMs": 244,
-      "output": "ℹ️  CARGO_BUILD_RUSTFLAGS=--remap-path-prefix=~/.cargo/registry/src= SOROBAN_SDK_BUILD_SYSTEM_SUPPORTS_SPEC_SHAKING_V2=1 STELLAR_CLI_VERSION=30.0.1 cargo rustc --manifest-path=contracts/aegis-merchant/Cargo.toml --crate-type=cdylib --target=wasm32v1-none --release\n    Finished `release` profile [optimized] target(s) in 0.05s\nℹ️  Build Summary:\n    Wasm File: target/wasm32v1-none/release/aegis_merchant.wasm (6868 bytes optimized (original size was 7804 bytes))\n    Wasm Hash: 9978e3df6cdb79a10fc6c6967623e58b08b80323f5b651cbdaafc965cca97144\n    Wasm Size: 6868 bytes optimized (original size was 7804 bytes)\n    Exported Functions: 7 found\n      • __constructor\n      • admin\n      • balance\n      • get_receipt\n      • record_receipt\n      • redeem\n      • token\n✅ Build Complete"
+      "command": "stellar contract build --manifest-path contracts/onestub-merchant/Cargo.toml",
+      "durationMs": 292,
+      "output": "ℹ️  CARGO_BUILD_RUSTFLAGS=--remap-path-prefix=~/.cargo/registry/src= SOROBAN_SDK_BUILD_SYSTEM_SUPPORTS_SPEC_SHAKING_V2=1 STELLAR_CLI_VERSION=30.0.1 cargo rustc --manifest-path=contracts/onestub-merchant/Cargo.toml --crate-type=cdylib --target=wasm32v1-none --release\n    Finished `release` profile [optimized] target(s) in 0.05s\nℹ️  Build Summary:\n    Wasm File: target/wasm32v1-none/release/onestub_merchant.wasm (6868 bytes optimized (original size was 7804 bytes))\n    Wasm Hash: d382ca21c79738edbd28e9174c0c2cc3dc9ab34bb1dc280fa23cc926ed112599\n    Wasm Size: 6868 bytes optimized (original size was 7804 bytes)\n    Exported Functions: 7 found\n      • __constructor\n      • admin\n      • balance\n      • get_receipt\n      • record_receipt\n      • redeem\n      • token\n✅ Build Complete"
     },
     {
-      "check": "stellar contract build: aegis-fleet",
+      "check": "stellar contract build: onestub-fleet",
       "status": "PASS",
-      "command": "stellar contract build --manifest-path contracts/aegis-fleet/Cargo.toml",
-      "durationMs": 242,
-      "output": "ℹ️  CARGO_BUILD_RUSTFLAGS=--remap-path-prefix=~/.cargo/registry/src= SOROBAN_SDK_BUILD_SYSTEM_SUPPORTS_SPEC_SHAKING_V2=1 STELLAR_CLI_VERSION=30.0.1 cargo rustc --manifest-path=contracts/aegis-fleet/Cargo.toml --crate-type=cdylib --target=wasm32v1-none --release\n    Finished `release` profile [optimized] target(s) in 0.05s\nℹ️  Build Summary:\n    Wasm File: target/wasm32v1-none/release/aegis_fleet.wasm (14711 bytes optimized (original size was 17146 bytes))\n    Wasm Hash: bf9e79f2121356c4d1830378a19eae46e0bbdc9aa08a78b9607af837c0ab9588\n    Wasm Size: 14711 bytes optimized (original size was 17146 bytes)\n    Exported Functions: 13 found\n      • __constructor\n      • deploy_vault\n      • executable_ref\n      • execute_upgrade\n      • extend_executable_ref_ttl\n      • has_executable_ref\n      • nonce\n      • proposal\n      • propose_upgrade\n      • register_executable\n      • root_level\n      • timelock_secs\n      • vault_tag\n✅ Build Complete"
+      "command": "stellar contract build --manifest-path contracts/onestub-fleet/Cargo.toml",
+      "durationMs": 337,
+      "output": "ℹ️  CARGO_BUILD_RUSTFLAGS=--remap-path-prefix=~/.cargo/registry/src= SOROBAN_SDK_BUILD_SYSTEM_SUPPORTS_SPEC_SHAKING_V2=1 STELLAR_CLI_VERSION=30.0.1 cargo rustc --manifest-path=contracts/onestub-fleet/Cargo.toml --crate-type=cdylib --target=wasm32v1-none --release\n    Finished `release` profile [optimized] target(s) in 0.07s\nℹ️  Build Summary:\n    Wasm File: target/wasm32v1-none/release/onestub_fleet.wasm (14711 bytes optimized (original size was 17146 bytes))\n    Wasm Hash: b0ae61918c16bf700072cbb7ddee47c3ae8b0e1b6c793657a4b8377d4add84b8\n    Wasm Size: 14711 bytes optimized (original size was 17146 bytes)\n    Exported Functions: 13 found\n      • __constructor\n      • deploy_vault\n      • executable_ref\n      • execute_upgrade\n      • extend_executable_ref_ttl\n      • has_executable_ref\n      • nonce\n      • proposal\n      • propose_upgrade\n      • register_executable\n      • root_level\n      • timelock_secs\n      • vault_tag\n✅ Build Complete"
     },
     {
       "check": "Testnet proof & benchmark integrity",
       "status": "PASS",
       "command": "node scripts/check-testnet-proof.mjs --offline",
-      "durationMs": 28,
-      "output": "contracts: 5 txs: 30 benchRows: 5 settleTx: 36db96b5211f0fbd6fc13305d2619fb639a1bf88d3a53cb42a224728f4f8e3bd ledger: 6524387"
+      "durationMs": 25,
+      "output": "contracts: 5 txs: 30 benchRows: 5 settleTx: 5f642f8fb134b02362659930f9654ab2895459d9a08a8652ebe1e3f10fcf4476 ledger: 6527073"
     },
     {
       "check": "Live Testnet RPC / archival Horizon check",
       "command": "node scripts/check-testnet-proof.mjs --live",
       "status": "PASS",
       "exitCode": 0,
-      "durationMs": 2244,
-      "output": "live Soroban RPC verified all 30 TXs == SUCCESS and duplicate TX 1cbf421037b86775422609f4674f9da0cd3aca2f2a02b1d00acd9d50162a2b4c == FAILED (settle TX 36db96b5211f0fbd6fc13305d2619fb639a1bf88d3a53cb42a224728f4f8e3bd @ ledger 6524387, vault CC7BFUF3TTGWKYDVNBURIN6M3JFLXAQHFNH3CQGUQSFECSUHSUGVPFXG, fee 435710)"
+      "durationMs": 2369,
+      "output": "live Soroban RPC verified all 30 TXs == SUCCESS and duplicate TX bc2c9ed48695e4c4e89027b4a4be41d024f017d417bd1b3f67dd4ad20d833fee == FAILED (settle TX 5f642f8fb134b02362659930f9654ab2895459d9a08a8652ebe1e3f10fcf4476 @ ledger 6527073, vault CBR3TRAU7DWUHGNV6FICKQWEIU76DDKGGULHZBOHLGCHAF3Q54ROFYHA, fee 452777)"
     }
   ],
   "notes": [
