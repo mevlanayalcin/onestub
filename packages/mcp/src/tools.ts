@@ -20,21 +20,18 @@ import { Keypair, scValToNative } from "@stellar/stellar-sdk";
 import {
   decodeInvoiceDestination,
   decodeMuxedContract,
-  decodeReceipt,
-  decodeSettlement,
   decodeVaultState,
   evaluateSettlement,
   invoiceDestination,
-  isPaidCall,
-  merchantReceiptCall,
   networkConfig,
   parseState,
+  payInvoice,
+  readReceipt,
   settlementContext,
   settlementReceipt,
-  signAccountAuthorization,
   SorobanClient,
-  settleCall,
   VaultError,
+  type MerchantReceipt,
   type PolicyDecision,
   type SettlementReceipt,
   type VaultStateFile,
@@ -297,11 +294,6 @@ function dryRunPolicy(
   return { text: JSON.stringify(decision), isError: !decision.allowed };
 }
 
-function isAlreadyPaidError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.includes("Error(Contract, #22)");
-}
-
 function resolveSubmitMerchant(
   destination: string,
   invoiceId: bigint,
@@ -356,42 +348,15 @@ function stateReceipt(
   );
 }
 
-async function readRpcReceipt(
-  rpc: SorobanClient,
-  merchant: string,
-  vault: string,
-  invoiceId: bigint,
-): Promise<unknown | null> {
-  if (merchant.startsWith("G")) return null;
-  try {
-    const value = await rpc.read(
-      merchantReceiptCall({ merchant, vault, invoiceId }),
-    );
-    const native = scValToNative(value);
-    if (native === null || native === undefined) return null;
-    const decoded = decodeReceipt(value);
-    return {
-      invoiceId: decoded.invoiceId.toString(),
-      token: decoded.token,
-      amount: decoded.amount.toString(),
-      firstSeenAt: decoded.firstSeenAt.toString(),
-    };
-  } catch {
-    return null;
-  }
-}
-
-async function readIsPaid(
-  rpc: SorobanClient,
-  merchant: string,
-  vault: string,
-  invoiceId: bigint,
-): Promise<boolean> {
-  try {
-    return scValToNative(await rpc.read(isPaidCall({ vault, merchant, invoiceId }))) === true;
-  } catch {
-    return false;
-  }
+function formatReceipt(receipt: MerchantReceipt | null) {
+  return receipt
+    ? {
+        invoiceId: receipt.invoiceId.toString(),
+        token: receipt.token,
+        amount: receipt.amount.toString(),
+        firstSeenAt: receipt.firstSeenAt.toString(),
+      }
+    : null;
 }
 
 function alreadySettled(receipt: unknown): ToolResult {
@@ -469,41 +434,32 @@ async function submitPayment(
   }
 
   const rpc = client(ctx, worker);
-  const call = settleCall({
+  const outcome = await payInvoice(rpc, worker, {
     vault,
-    worker: worker.publicKey(),
-    merchant: resolved.destination,
+    merchant: resolved.base,
     invoiceId,
     amount,
   });
-  const ledger = await rpc.latestLedger();
-  const auth = await signAccountAuthorization({
-    call,
-    keypair: worker,
-    networkPassphrase: rpc.config.passphrase,
-    expirationLedger: ledger + 100,
-  });
-  const receiptFor = async (): Promise<unknown | null> =>
-    ctx.state
+  if (outcome.status === "alreadyPaid") {
+    const receipt = ctx.state
       ? stateReceipt(stateFor(ctx), vault, resolved.base, invoiceId) ?? null
-      : readRpcReceipt(rpc, resolved.base, vault, invoiceId);
-  let result;
-  try {
-    result = await rpc.submit(call, [auth]);
-  } catch (error) {
-    if (isAlreadyPaidError(error)) return alreadySettled(await receiptFor());
-    throw error;
+      : formatReceipt(outcome.receipt);
+    return alreadySettled(receipt);
   }
-  if (result.status !== "SUCCESS" || !result.returnValue) {
-    if (
-      result.status === "FAILED" &&
-      (isAlreadyPaidError(result.error) ||
-        (await readIsPaid(rpc, resolved.base, vault, invoiceId)))
-    ) {
-      return alreadySettled(await receiptFor());
-    }
+  if (outcome.status === "failed") {
     return {
-      text: JSON.stringify({ submitted: false, ...result }),
+      text: JSON.stringify({ submitted: false, ...outcome.submission }),
+      isError: true,
+    };
+  }
+  if (outcome.status === "unknown") {
+    return {
+      text: JSON.stringify({
+        submitted: false,
+        pending: true,
+        hash: outcome.submission.hash,
+        reason: "sent but not final yet; call submit_payment again, it will not pay twice",
+      }),
       isError: true,
     };
   }
@@ -511,13 +467,13 @@ async function submitPayment(
     network: rpc.config.name,
     vault,
     worker: worker.publicKey(),
-    settlement: decodeSettlement(result.returnValue),
-    ledger: result.ledger,
-    txHash: result.hash,
-    feeStroops: result.feeCharged,
+    settlement: outcome.settlement,
+    ledger: outcome.submission.ledger,
+    txHash: outcome.submission.hash,
+    feeStroops: outcome.submission.feeCharged,
   });
   return {
-    text: JSON.stringify({ submitted: true, hash: result.hash, receipt }),
+    text: JSON.stringify({ submitted: true, hash: outcome.submission.hash, receipt }),
     isError: false,
   };
 }
@@ -540,21 +496,12 @@ async function getReceipt(
   }
 
   const rpc = client(ctx, sourceKeypair(ctx));
-  const value = await rpc.read(
-    merchantReceiptCall({ merchant, vault, invoiceId }),
-  );
-  const native = scValToNative(value);
-  if (native === null || native === undefined) {
+  const receipt = await readReceipt(rpc, { vault, merchant, invoiceId });
+  if (!receipt) {
     return { text: JSON.stringify({ receipt: null }), isError: true };
   }
-  const decoded = decodeReceipt(value);
   return {
-    text: JSON.stringify({
-      invoiceId: decoded.invoiceId.toString(),
-      token: decoded.token,
-      amount: decoded.amount.toString(),
-      firstSeenAt: decoded.firstSeenAt.toString(),
-    }),
+    text: JSON.stringify(formatReceipt(receipt)),
     isError: false,
   };
 }

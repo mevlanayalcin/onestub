@@ -1,5 +1,6 @@
 /**
- * Live Testnet deployment and the two-agent race.
+ * Live Testnet deployment and the demo's two scenes: an agent that dies while it
+ * is paying, and two agents that pay at once.
  *
  * One implementation serves `npm run demo:live`, the CLI and the web app. It
  * runs in a browser or in Node, makes throwaway keys in memory, funds them with
@@ -19,8 +20,9 @@ import {
 } from "@stellar/stellar-sdk";
 import type { MlDsaLevel } from "./constants.js";
 import { fromHex, keygen } from "./crypto.js";
-import { decodeReceipt, decodeVaultState } from "./decode.js";
+import { decodeVaultState } from "./decode.js";
 import { invoiceDestination } from "./muxed.js";
+import { payInvoice, type PaymentOutcome } from "./pay.js";
 import { networkConfig, SorobanClient, type NetworkConfig } from "./rpc.js";
 import { classicalKey, mlDsaPublicKey } from "./scval.js";
 import {
@@ -29,7 +31,6 @@ import {
   i128Arg,
   invokeOperation,
   merchantBalanceCall,
-  merchantReceiptCall,
   registerSessionCall,
   settleCall,
   signAccountAuthorization,
@@ -45,13 +46,22 @@ const POLL_MS = 700;
 const POLL_LIMIT = 90;
 const AUTH_LEDGERS = 200;
 
-export interface RaceStep {
-  id: string;
-  label: string;
+/** The two invoices the demo pays, 1 XLM each. */
+export const DEMO_INVOICES = { crash: 1042n, race: 1043n } as const;
+export const DEMO_AMOUNT = 10_000_000n;
+
+export interface DemoStep {
+  id: "accounts" | "vault" | "merchant" | "approve" | "sessions" | "fund";
   status: "running" | "done";
-  detail?: string;
   txHash?: string;
-  ledger?: number;
+}
+
+export interface Demo {
+  config: NetworkConfig;
+  vault: string;
+  merchant: string;
+  token: string;
+  workers: { A: Keypair; B: Keypair };
 }
 
 export interface RaceEntry {
@@ -61,19 +71,10 @@ export interface RaceEntry {
   feeStroops: string;
 }
 
-export interface RaceResult {
-  vault: string;
-  merchant: string;
-  invoiceId: string;
-  amountStroops: string;
+export interface RaceOutcome {
   winner: RaceEntry;
   /** Included in a ledger and refused there, not only in a simulation. */
   loser: RaceEntry & { contractError: number | null };
-  spentStroops: string;
-  merchantBalanceStroops: string;
-  /** What the losing agent reads back to learn the invoice is settled. */
-  recovered: { amountStroops: string; firstSeenAt: string } | null;
-  elapsedMs: number;
 }
 
 interface FinalTransaction {
@@ -325,7 +326,7 @@ export async function raceSettlement(params: {
   invoiceId: bigint;
   amount: bigint;
   workers: { A: Keypair; B: Keypair };
-}): Promise<Pick<RaceResult, "winner" | "loser">> {
+}): Promise<RaceOutcome> {
   const { config, vault, invoiceId, amount, workers } = params;
   const server = serverFor(config);
   const { sequence } = await server.getLatestLedger();
@@ -366,188 +367,164 @@ export async function raceSettlement(params: {
   return { winner, loser: refused };
 }
 
-/** Deploy a fresh vault on Testnet and let two agents pay one invoice at once. */
-export async function runLiveRace(
-  options: { rpcUrl?: string; onStep?: (step: RaceStep) => void } = {},
-): Promise<RaceResult> {
-  const started = Date.now();
+/** Deploy a vault, approve two invoices and give two agents a capped session. */
+export async function prepareDemo(
+  options: { rpcUrl?: string; onStep?: (step: DemoStep) => void } = {},
+): Promise<Demo> {
   const config = networkConfig("testnet", options.rpcUrl);
   const server = serverFor(config);
-  const step = async <T>(
-    id: string,
-    label: string,
+  const step = async <T extends { txHash: string } | void>(
+    id: DemoStep["id"],
     work: () => Promise<T>,
-    describe: (value: T) => Partial<RaceStep> = () => ({}),
   ): Promise<T> => {
-    options.onStep?.({ id, label, status: "running" });
+    options.onStep?.({ id, status: "running" });
     const value = await work();
-    options.onStep?.({ id, label, status: "done", ...describe(value) });
+    options.onStep?.({ id, status: "done", ...(value ? { txHash: value.txHash } : {}) });
     return value;
   };
 
-  const invoiceId = 1n;
-  const amount = 10_000_000n;
-  const budget = 50_000_000n;
   const root = keygen("Dsa65");
   const cosigner = Keypair.random();
   const workers = { A: Keypair.random(), B: Keypair.random() };
-
-  await step(
-    "keys",
-    "Make an ML-DSA-65 owner key and two agent keys, fund them with Friendbot",
-    async () => {
-      for (const keypair of [cosigner, workers.A, workers.B]) {
-        await fundWithFriendbot(keypair.publicKey());
-      }
-    },
-    () => ({ detail: "3 Testnet accounts, keys kept in memory" }),
-  );
-
   const token = Asset.native().contractId(config.passphrase);
-  const [vault, merchant] = await Promise.all([
-    step(
-      "vault",
-      "Deploy your vault",
-      () =>
-        deployVault({
-          config,
-          source: cosigner,
-          level: "Dsa65",
-          mlDsaPublicKey: root.publicKey,
-          cosignerPublicKey: cosigner.publicKey(),
-          token,
-          budget,
-          highValueThreshold: 20_000_000n,
-        }),
-      (value) => ({ detail: value.vault, txHash: value.txHash, ledger: value.ledger }),
+
+  await step("accounts", async () => {
+    await Promise.all(
+      [cosigner, workers.A, workers.B].map((keypair) => fundWithFriendbot(keypair.publicKey())),
+    );
+  });
+
+  const [{ vault }, { merchant }] = await Promise.all([
+    step("vault", () =>
+      deployVault({
+        config,
+        source: cosigner,
+        level: "Dsa65",
+        mlDsaPublicKey: root.publicKey,
+        cosignerPublicKey: cosigner.publicKey(),
+        token,
+        budget: 50_000_000n,
+        highValueThreshold: 20_000_000n,
+      }),
     ),
-    step(
-      "merchant",
-      "Deploy the merchant that will be paid",
-      () => deployMerchant({ config, source: workers.A, token }),
-      (value) => ({ detail: value.merchant, txHash: value.txHash, ledger: value.ledger }),
-    ),
+    step("merchant", () => deployMerchant({ config, source: workers.A, token })),
   ]);
 
   const { sequence } = await server.getLatestLedger();
-  const asRoot = async (call: ContractCall, source: Keypair, label: string) =>
-    submit(
-      server,
-      config,
-      source,
-      invokeOperation(call, [
-        await signRootAuthorization({
-          call,
-          level: "Dsa65",
-          mlDsaSecretKey: root.secretKey,
-          ed25519SecretKey: cosigner.rawSecretKey(),
-          networkPassphrase: config.passphrase,
-          expirationLedger: sequence + AUTH_LEDGERS,
-        }),
-      ]),
-      label,
-    );
-  const session = (delegate: Keypair) =>
+  const asOwner = async (call: ContractCall, source: Keypair) => {
+    const auth = await signRootAuthorization({
+      call,
+      level: "Dsa65",
+      mlDsaSecretKey: root.secretKey,
+      ed25519SecretKey: cosigner.rawSecretKey(),
+      networkPassphrase: config.passphrase,
+      expirationLedger: sequence + AUTH_LEDGERS,
+    });
+    const { hash } = await submit(server, config, source, invokeOperation(call, [auth]), call.fn);
+    return { txHash: hash };
+  };
+  const approve = (invoiceId: bigint) =>
+    approveCall({
+      vault,
+      merchant,
+      invoiceId,
+      token,
+      amount: DEMO_AMOUNT,
+      deadline: BigInt(Math.floor(Date.now() / 1000) + 3600),
+      agents: [workers.A.publicKey(), workers.B.publicKey()],
+    });
+  const session = (worker: Keypair) =>
     registerSessionCall({
-      vault: vault.vault,
-      delegate: delegate.publicKey(),
+      vault,
+      delegate: worker.publicKey(),
       perTxCap: 15_000_000n,
       epochLimit: 30_000_000n,
       allowedTokens: [token],
-      allowedDestinations: [merchant.merchant],
+      allowedDestinations: [merchant],
       expiryLedger: sequence + 17_280,
     });
 
-  // Owner signatures are bound to the call, not to the fee source, so three
-  // different fee sources let these land in the same ledger.
+  // An owner signature is bound to the call, not to whoever pays the fee, so
+  // three fee sources let these land in two ledgers instead of five.
   await Promise.all([
-    step(
-      "approve",
-      "Owner approves invoice 1 for 1 XLM with ML-DSA-65 and Ed25519",
-      () =>
-        asRoot(
-          approveCall({
-            vault: vault.vault,
-            merchant: merchant.merchant,
-            invoiceId,
-            token,
-            amount,
-            deadline: BigInt(Math.floor(Date.now() / 1000) + 3600),
-            agents: [workers.A.publicKey(), workers.B.publicKey()],
-          }),
-          cosigner,
-          "invoice approval",
-        ),
-      (value) => ({ txHash: value.hash, ledger: value.ledger }),
-    ),
-    ...(["A", "B"] as const).map((name) =>
-      step(
-        `session-${name}`,
-        `Owner gives agent ${name} a capped session`,
-        () => asRoot(session(workers[name]), workers[name], `agent ${name} session`),
-        (value) => ({
-          detail: "1.5 XLM per payment, 3 XLM per day, this merchant only",
-          txHash: value.hash,
-          ledger: value.ledger,
-        }),
-      ),
-    ),
+    step("approve", async () => {
+      const first = await asOwner(approve(DEMO_INVOICES.crash), cosigner);
+      await asOwner(approve(DEMO_INVOICES.race), cosigner);
+      return first;
+    }),
+    step("sessions", async () => {
+      const [first] = await Promise.all([
+        asOwner(session(workers.A), workers.A),
+        asOwner(session(workers.B), workers.B),
+      ]);
+      return first;
+    }),
   ]);
-
-  await step(
-    "fund",
-    "Fund the vault with 4 XLM",
-    () => fundVault({ config, source: cosigner, vault: vault.vault, token, amount: 40_000_000n }),
-    (value) => ({ txHash: value.txHash, ledger: value.ledger }),
+  await step("fund", () =>
+    fundVault({ config, source: cosigner, vault, token, amount: 40_000_000n }),
   );
+  return { config, vault, merchant, token, workers };
+}
 
-  const race = await step(
-    "race",
-    "Both agents submit a payment for invoice 1 at the same moment",
-    () =>
-      raceSettlement({
-        config,
-        vault: vault.vault,
-        merchant: merchant.merchant,
-        invoiceId,
-        amount,
-        workers,
-      }),
-    (value) => ({ detail: `agent ${value.winner.worker} paid, agent ${value.loser.worker} was refused` }),
-  );
+/** What an agent process needs: where to pay, what to pay, and its own key. */
+export interface AgentJob {
+  rpcUrl: string;
+  vault: string;
+  merchant: string;
+  invoiceId: string;
+  amount: string;
+  secret: string;
+}
 
-  const reader = new SorobanClient(config, workers[race.loser.worker]);
-  const [state, balance, receipt] = await step(
-    "recover",
-    `Agent ${race.loser.worker} reads the receipt and learns the invoice is settled`,
-    () =>
-      Promise.all([
-        reader.read({ vault: vault.vault, fn: "get_state", args: [] }),
-        reader.read(merchantBalanceCall({ merchant: merchant.merchant, token })),
-        reader.read(
-          merchantReceiptCall({ merchant: merchant.merchant, vault: vault.vault, invoiceId }),
-        ),
-      ]),
+export function agentJob(demo: Demo, agent: "A" | "B", invoiceId: bigint): AgentJob {
+  return {
+    rpcUrl: demo.config.rpcUrl,
+    vault: demo.vault,
+    merchant: demo.merchant,
+    invoiceId: invoiceId.toString(),
+    amount: DEMO_AMOUNT.toString(),
+    secret: demo.workers[agent].secret(),
+  };
+}
+
+/** The whole agent. It runs in its own process or web worker, so it can be killed. */
+export function runAgent(
+  job: AgentJob,
+  onSent?: (txHash: string) => void,
+): Promise<PaymentOutcome> {
+  const worker = Keypair.fromSecret(job.secret);
+  return payInvoice(
+    new SorobanClient(networkConfig("testnet", job.rpcUrl), worker),
+    worker,
+    {
+      vault: job.vault,
+      merchant: job.merchant,
+      invoiceId: BigInt(job.invoiceId),
+      amount: BigInt(job.amount),
+    },
+    onSent,
   );
+}
+
+/** Follow a transaction whose sender is gone. Returns the ledger it landed in. */
+export async function followTransaction(config: NetworkConfig, txHash: string): Promise<number> {
+  const result = await settled(serverFor(config), txHash);
+  if (!result.succeeded) throw new Error(`transaction ${txHash} failed`);
+  return result.ledger;
+}
+
+/** Read the totals back from the ledger and insist on one debit per invoice. */
+export async function auditDemo(demo: Demo): Promise<{ spent: bigint; received: bigint }> {
+  const reader = new SorobanClient(demo.config, Keypair.random());
+  const [state, balance] = await Promise.all([
+    reader.read({ vault: demo.vault, fn: "get_state", args: [] }),
+    reader.read(merchantBalanceCall({ merchant: demo.merchant, token: demo.token })),
+  ]);
   const spent = decodeVaultState(state).spent;
   const received = BigInt(scValToNative(balance) as bigint);
-  if (spent !== amount || received !== amount) {
-    throw new Error(`expected one debit of ${amount}, vault spent ${spent}, merchant has ${received}`);
+  const expected = DEMO_AMOUNT * BigInt(Object.keys(DEMO_INVOICES).length);
+  if (spent !== expected || received !== expected) {
+    throw new Error(`expected ${expected} paid once, vault spent ${spent}, supplier has ${received}`);
   }
-  const recovered = scValToNative(receipt) ? decodeReceipt(receipt) : null;
-
-  return {
-    vault: vault.vault,
-    merchant: merchant.merchant,
-    invoiceId: invoiceId.toString(),
-    amountStroops: amount.toString(),
-    ...race,
-    spentStroops: spent.toString(),
-    merchantBalanceStroops: received.toString(),
-    recovered: recovered && {
-      amountStroops: recovered.amount.toString(),
-      firstSeenAt: recovered.firstSeenAt.toString(),
-    },
-    elapsedMs: Date.now() - started,
-  };
+  return { spent, received };
 }

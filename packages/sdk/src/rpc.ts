@@ -108,11 +108,13 @@ export class SorobanClient {
    * Submit one invocation with pre-signed authorization entries.
    *
    * The source account pays the fee and signs the envelope; the authorization
-   * entries carry the vault or worker proof.
+   * entries carry the vault or worker proof. `onSent` fires once the network has
+   * accepted the transaction, before anyone knows its result.
    */
   async submit(
     call: ContractCall,
     auth: xdr.SorobanAuthorizationEntry[],
+    onSent?: (txHash: string) => void,
   ): Promise<SubmissionResult> {
     const account = await this.server.getAccount(this.source.publicKey());
     const built = new TransactionBuilder(account, {
@@ -134,6 +136,8 @@ export class SorobanClient {
         error: JSON.stringify(sent.errorResult ?? sent.status),
       };
     }
+
+    onSent?.(sent.hash);
 
     for (let attempt = 0; attempt < 30; attempt += 1) {
       const result = await this.server.getTransaction(sent.hash);

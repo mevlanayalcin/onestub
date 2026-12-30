@@ -439,6 +439,22 @@ function receiptScVal(
   ]);
 }
 
+function settlementScVal(merchant: string, token: string, invoiceId = 2n) {
+  const sym = (key: string, val: xdr.ScVal) =>
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(key), val });
+  return xdr.ScVal.scvMap([
+    sym("merchant", Address.fromString(merchant).toScVal()),
+    sym("invoice_id", nativeToScVal(invoiceId, { type: "u64" })),
+    sym("token", Address.fromString(token).toScVal()),
+    sym("amount", nativeToScVal(20_000_000n, { type: "i128" })),
+    sym("paid_at", nativeToScVal(1_700_000_000n, { type: "u64" })),
+    sym("spent_after", nativeToScVal(20_000_000n, { type: "i128" })),
+    sym("budget", nativeToScVal(100_000_000n, { type: "i128" })),
+    sym("destination", nativeToScVal(invoiceDestination(merchant, invoiceId), { type: "string" })),
+    sym("receipt_recorded", xdr.ScVal.scvBool(true)),
+  ]);
+}
+
 function workerKeystore(worker: Keypair): string {
   const dir = mkdtempSync(join(tmpdir(), "aegispq-mcp-ks-"));
   writeFileSync(
@@ -566,6 +582,9 @@ describe("submit_payment retry safety", () => {
       const keystore = workerKeystore(worker);
       const state = customState({ worker: worker.publicKey(), merchant: entry.base });
       vi.spyOn(SorobanClient.prototype, "latestLedger").mockResolvedValue(100);
+      vi.spyOn(SorobanClient.prototype, "read").mockImplementation(async (call) =>
+        call.fn === "is_paid" ? xdr.ScVal.scvBool(true) : xdr.ScVal.scvVoid(),
+      );
       const calls: Array<{ args: xdr.ScVal[] }> = [];
       vi.spyOn(SorobanClient.prototype, "submit").mockImplementation(async (call) => {
         calls.push(call);
@@ -644,7 +663,9 @@ describe("submit_payment retry safety", () => {
     vi.spyOn(SorobanClient.prototype, "submit").mockRejectedValue(
       new Error("simulation failed: HostError: Error(Contract, #22)"),
     );
-    const read = vi.spyOn(SorobanClient.prototype, "read");
+    const read = vi.spyOn(SorobanClient.prototype, "read").mockImplementation(async (call) =>
+      call.fn === "is_paid" ? xdr.ScVal.scvBool(true) : xdr.ScVal.scvVoid(),
+    );
 
     const response = await callSubmitPayment(
       { network: "testnet", rpcUrl: "http://127.0.0.1:1", keystore, state },
@@ -657,7 +678,7 @@ describe("submit_payment retry safety", () => {
       alreadySettled: true,
       receipt: record,
     });
-    expect(read).not.toHaveBeenCalled();
+    expect(read.mock.calls.some(([call]) => call.fn === "is_paid")).toBe(true);
   });
 
   it("returns alreadySettled with an RPC receipt when a FAILED submission reads is_paid true", async () => {
@@ -705,7 +726,9 @@ describe("submit_payment retry safety", () => {
     vi.spyOn(SorobanClient.prototype, "submit").mockRejectedValue(
       new Error("simulation failed: HostError: Error(Contract, #22)"),
     );
-    const read = vi.spyOn(SorobanClient.prototype, "read");
+    const read = vi.spyOn(SorobanClient.prototype, "read").mockResolvedValue(
+      xdr.ScVal.scvBool(true),
+    );
 
     const response = await callSubmitPayment(
       { network: "testnet", rpcUrl: "http://127.0.0.1:1", keystore },
@@ -718,6 +741,110 @@ describe("submit_payment retry safety", () => {
       alreadySettled: true,
       receipt: null,
     });
-    expect(read).not.toHaveBeenCalled();
+    expect(read.mock.calls.some(([call]) => call.fn === "is_paid")).toBe(true);
+    expect(read.mock.calls.some(([call]) => call.fn === "get_receipt")).toBe(false);
+  });
+
+  it("returns alreadySettled when an expired session (#16) is rejected but is_paid is true", async () => {
+    const worker = Keypair.random();
+    const merchant = StrKey.encodeContract(Buffer.alloc(32, 2));
+    const receiptToken = StrKey.encodeContract(Buffer.alloc(32, 3));
+    const keystore = workerKeystore(worker);
+    vi.spyOn(SorobanClient.prototype, "latestLedger").mockResolvedValue(100);
+    vi.spyOn(SorobanClient.prototype, "submit").mockRejectedValue(
+      new Error("simulation failed: HostError: Error(Contract, #16)"),
+    );
+    const read = vi.spyOn(SorobanClient.prototype, "read").mockImplementation(async (call) =>
+      call.fn === "is_paid" ? xdr.ScVal.scvBool(true) : receiptScVal(receiptToken),
+    );
+
+    const response = await callSubmitPayment(
+      { network: "testnet", rpcUrl: "http://127.0.0.1:1", keystore },
+      { vault: CONTRACT, merchant, invoiceId: "2", amount: "20000000" },
+    );
+    const result = response?.result as { content: Array<{ text: string }>; isError: boolean };
+    expect(result.isError).toBe(false);
+    expect(JSON.parse(result.content[0]!.text)).toEqual({
+      submitted: false,
+      alreadySettled: true,
+      receipt: {
+        invoiceId: "2",
+        token: receiptToken,
+        amount: "20000000",
+        firstSeenAt: "1700000000",
+      },
+    });
+    expect(read.mock.calls.some(([call]) => call.fn === "is_paid")).toBe(true);
+  });
+
+  it("returns pending with isError true when a sent transaction has no result yet", async () => {
+    const worker = Keypair.random();
+    const merchant = StrKey.encodeContract(Buffer.alloc(32, 2));
+    const keystore = workerKeystore(worker);
+    vi.spyOn(SorobanClient.prototype, "latestLedger").mockResolvedValue(100);
+    vi.spyOn(SorobanClient.prototype, "submit").mockResolvedValue({
+      hash: "pendinghash",
+      status: "NOT_FOUND",
+    });
+    vi.spyOn(SorobanClient.prototype, "read").mockImplementation(async (call) =>
+      call.fn === "is_paid" ? xdr.ScVal.scvBool(false) : xdr.ScVal.scvVoid(),
+    );
+
+    const response = await callSubmitPayment(
+      { network: "testnet", rpcUrl: "http://127.0.0.1:1", keystore },
+      { vault: CONTRACT, merchant, invoiceId: "2", amount: "20000000" },
+    );
+    const result = response?.result as { content: Array<{ text: string }>; isError: boolean };
+    expect(result.isError).toBe(true);
+    expect(JSON.parse(result.content[0]!.text)).toEqual({
+      submitted: false,
+      pending: true,
+      hash: "pendinghash",
+      reason: "sent but not final yet; call submit_payment again, it will not pay twice",
+    });
+  });
+
+  it("returns submitted true with the settlement receipt on success", async () => {
+    const worker = Keypair.random();
+    const merchant = StrKey.encodeContract(Buffer.alloc(32, 2));
+    const token = StrKey.encodeContract(Buffer.alloc(32, 3));
+    const keystore = workerKeystore(worker);
+    vi.spyOn(SorobanClient.prototype, "latestLedger").mockResolvedValue(100);
+    vi.spyOn(SorobanClient.prototype, "submit").mockResolvedValue({
+      hash: "settledhash",
+      status: "SUCCESS",
+      ledger: 123,
+      feeCharged: "100",
+      returnValue: settlementScVal(merchant, token),
+    });
+
+    const response = await callSubmitPayment(
+      { network: "testnet", rpcUrl: "http://127.0.0.1:1", keystore },
+      { vault: CONTRACT, merchant, invoiceId: "2", amount: "20000000" },
+    );
+    const result = response?.result as { content: Array<{ text: string }>; isError: boolean };
+    expect(result.isError).toBe(false);
+    expect(JSON.parse(result.content[0]!.text)).toEqual({
+      submitted: true,
+      hash: "settledhash",
+      receipt: {
+        schema: "aegispq.settlement.v1",
+        network: "testnet",
+        vault: CONTRACT,
+        merchant,
+        invoiceId: "2",
+        destination: invoiceDestination(merchant, 2n),
+        token,
+        amount: "20000000",
+        paidAt: "1700000000",
+        budget: "100000000",
+        spentAfter: "20000000",
+        remaining: "80000000",
+        ledger: 123,
+        txHash: "settledhash",
+        worker: worker.publicKey(),
+        feeStroops: "100",
+      },
+    });
   });
 });

@@ -1,4 +1,4 @@
-# AegisPQ: Agent and Judge Runbook
+# AegisPQ: runbook
 
 Machine-readable entrypoint for autonomous verification and local execution. Zero secrets or funded keys are required to build, test, or verify committed Testnet evidence.
 
@@ -6,16 +6,16 @@ Machine-readable entrypoint for autonomous verification and local execution. Zer
 
 ```bash
 npm install
-npm run demo:live          # Node only, no Rust, no wallet: deploys a fresh vault on Testnet and runs the two-agent race in about 40 seconds
+npm run demo:live          # Node only, no Rust, no wallet: opens a fresh vault on Testnet, kills an agent mid-payment, then races two agents (about 40 seconds)
 ./scripts/demo.sh          # Fetches dependencies, then builds, runs unit tests, offline vertical slice and cost table
-./tests/verify_judges.sh   # Full verification matrix (Rust + TS + WASM + embedded wasm + Testnet proof/RPC)
+./tests/verify.sh   # Full verification matrix (Rust + TS + WASM + embedded wasm + Testnet proof/RPC)
 ```
 
 For offline environments (air-gapped or after Soroban Testnet retention pruning):
 
 ```bash
 cargo fetch --locked       # Once when Cargo cache is cold
-AEGISPQ_OFFLINE=1 ./tests/verify_judges.sh
+AEGISPQ_OFFLINE=1 ./tests/verify.sh
 ```
 
 ## Components & Entrypoints
@@ -24,11 +24,11 @@ AEGISPQ_OFFLINE=1 ./tests/verify_judges.sh
 |--------|---------|-------|
 | Rust workspace | `cargo test --workspace --offline --locked` | `49` tests (`aegis-vault` 36, `aegis-merchant` 5, `aegis-fleet` 8) |
 | Threat matrix | `node tests/threat-matrix.mjs` | Verifies all `21` threats + `6` vertical-slice IDs in `docs/THREAT_MODEL.md` |
-| TypeScript suite | `npm test` | `100` tests (`@aegispq/sdk` 51, `@aegispq/cli` 23, `@aegispq/mcp` 20, `@aegispq/web` 6) |
-| Web dashboard | `npm run dev -w @aegispq/web` | Local Vite server; panel 01 runs the same live race as `demo:live`; live copy at GitHub Pages |
+| TypeScript suite | `npm test` | `112` tests (`@aegispq/sdk` 59, `@aegispq/cli` 26, `@aegispq/mcp` 23, `@aegispq/web` 4) |
+| Web dashboard | `npm run dev -w @aegispq/web` | The same demo in the browser; also on GitHub Pages |
 | MCP stdio server | `AEGISPQ_STATE=tests/fixtures/state.json node packages/mcp/dist/index.js` | Exposes `get_budget`, `dry_run_policy`, `submit_payment`, `get_receipt`; `submit_payment` accepts `C...`, `G...`, `W...` or `M...` and returns `alreadySettled: true`, `isError: false` when already paid |
 | CLI binary | `node packages/cli/dist/index.js --help` | `dry-run`, `inspect`, `receipt`, `keygen`, `settle` (accepts `C...`, `G...`, `W...` or `M...` and exits 0 with `alreadySettled` when paid), `deploy`, `set-budget`, `session unfreeze` |
-| Live demo | `npm run demo:live` | Node only, no Rust, no wallet; deploys a fresh vault on Testnet and runs the race in about 40 seconds |
+| Live demo | `npm run demo:live` | Node only, no Rust, no wallet; opens a fresh vault on Testnet, kills an agent process mid-payment, then races two agents |
 | Release wasm check | `node scripts/embed-wasm.mjs --check` | Proves the vault and merchant wasm embedded in the SDK match the release build |
 | Testnet proof | `node scripts/check-testnet-proof.mjs --live` | Verifies all 30 successful TXs plus the FAILED duplicate TX (`AlreadyPaid` #22) on Horizon, with fail-closed `workerATxHash` XDR and fee parity |
 

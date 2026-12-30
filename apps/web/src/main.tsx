@@ -1,14 +1,10 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import "@fontsource-variable/libre-franklin";
 import App from "./App";
 import "./styles.css";
 
-const container = document.getElementById("root");
-if (!container) {
-  throw new Error("index.html is missing the #root element");
-}
-
-createRoot(container).render(
+createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />
   </StrictMode>,

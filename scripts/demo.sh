@@ -95,4 +95,4 @@ echo "This offline demo submits no transaction. To deploy your own vault on"
 echo "Testnet and race two agents against it, run: npm run demo:live"
 
 section "Done"
-echo "PASS offline demo complete. Evidence: tests/verify_judges.sh"
+echo "PASS offline demo complete. Evidence: tests/verify.sh"

@@ -5,6 +5,7 @@ import { defineConfig } from "vite";
 export default defineConfig({
   base: "./",
   plugins: [react() as never],
+  worker: { format: "es" },
   resolve: {
     alias: {
       "@aegispq/sdk": fileURLToPath(

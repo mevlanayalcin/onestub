@@ -2,23 +2,24 @@
 
 **Pay each invoice once, even when an AI agent crashes and retries.**
 
-An agent sends a payment. The response never comes back. Did it go through? If a
-replacement agent pays again, you may pay twice. If it does not, a supplier may go
-unpaid.
+An agent sends a payment and crashes. Did the money go out? Its replacement cannot know.
+If it pays again, you may pay twice. If it does not, a supplier may go unpaid.
 
-AegisPQ is a Stellar vault that settles this on the ledger. The owner approves an
-invoice once. Any number of agents may try to pay it. **Exactly one payment lands**,
-and every other agent is told the invoice is already settled and can read the receipt.
+AegisPQ is a Stellar vault that settles this on the ledger. The owner approves an invoice
+once. Any number of agents may try to pay it. **Exactly one payment lands**, and every other
+agent is told the invoice is already paid and can read the receipt.
 
-**[Try it in your browser](https://mevlanayalcin.github.io/aegispq-stellar/)**: deploy
-your own Testnet vault and race two agents against it. No wallet needed.
+**[Kill an agent mid-payment](https://mevlanayalcin.github.io/aegispq-stellar/)** in your
+browser. It takes about 40 seconds on Stellar Testnet and needs no wallet. Or watch the
+[49-second video](https://mevlanayalcin.github.io/aegispq-stellar/demo.mp4), filmed from a real
+run.
 
-![Two agents pay the same invoice in the same ledger: agent A is paid, agent B is refused with AlreadyPaid](docs/race.png)
+[![Two invoices, each stamped paid once. Agent A paid invoice 1042 and died; agent B was refused. Both agents paid invoice 1043 at once and one was refused.](docs/demo.png)](https://mevlanayalcin.github.io/aegispq-stellar/)
 
 ## How to run
 
-You need [Node.js](https://nodejs.org) 22 or newer. No Rust, wallet, keys or
-environment variables.
+You need [Node.js](https://nodejs.org) 22 or newer. No Rust, wallet, keys or environment
+variables.
 
 ```bash
 git clone https://github.com/mevlanayalcin/aegispq-stellar
@@ -27,20 +28,27 @@ npm install
 npm run demo:live
 ```
 
-In about 40 seconds this deploys **your own vault** on Stellar Testnet, has the owner
-approve one invoice, then lets two agents submit a payment for it at the same moment.
-Both transactions reach the ledger. One pays. The other fails there with
-`AlreadyPaid (#22)`. It ends like this, with an explorer link for every step:
+This opens **your own vault** on Stellar Testnet and runs two scenes against it:
+
+- **Invoice 1042.** Agent A runs in its own process and is killed with `SIGKILL` the moment its
+  payment is sent. Agent B starts, knows nothing about A, and tries to pay.
+- **Invoice 1043.** Both agents pay at the same moment. Both transactions reach the ledger. One
+  pays and the other fails there.
+
+The end of a real run, without the explorer links it prints for each transaction:
 
 ```
-Agent B  PAID     ledger 6524497  fee 0.0435964 XLM
-Agent A  REFUSED  ledger 6524497  AlreadyPaid (#22)
+Invoice 1042: agent A dies while paying
+  Agent A (process 402408) sent the payment and was killed before it heard back
+  The payment landed anyway, in ledger 6524836. Nobody was listening
+  Agent B (process 402425) took over, tried to pay, and was told: already paid
 
-Vault spent        1 XLM
-Merchant received  1 XLM
-Agent A recovered  the receipt for 1 XLM
+Invoice 1043: both agents pay at once
+  Agent A paid in ledger 6524837
+  Agent B was refused in ledger 6524837: AlreadyPaid (#22)
 
-PASS one invoice, two agents, one payment (32s)
+PASS  2 invoices, 4 attempts, 2 payments (37s)
+      The vault spent 2 XLM and the supplier has 2 XLM.
 ```
 
 To also run the contract tests, install [Rust](https://rustup.rs) (the pinned
@@ -48,9 +56,9 @@ toolchain installs itself) and use:
 
 | Command | What it does |
 |---|---|
-| `./tests/verify_judges.sh` | Every check in one PASS / FAIL / SKIPPED table, including the recorded Testnet transactions |
+| `./tests/verify.sh` | Every check in one PASS / FAIL / SKIPPED table, including the recorded Testnet transactions |
 | `./scripts/demo.sh` | Offline demo: build, contract tests, policy dry run, cost table |
-| `npm run dev -w @aegispq/web` | The web app on localhost |
+| `npm run dev -w @aegispq/web` | The web page on localhost |
 
 Optional variables are listed in [Configuration](#configuration). Agents can start from
 [`AGENTS.md`](AGENTS.md).
@@ -87,8 +95,9 @@ pay that rent. Agents never do.
 3. **An agent pays** with its own ordinary Stellar key. The vault marks the invoice paid and
    moves the money in the same transaction, or does neither.
 4. **A second attempt is refused** with `AlreadyPaid`, whichever agent makes it.
-5. **The second agent recovers.** The CLI and the MCP server turn that refusal into
-   `alreadySettled` with the receipt, so a retry is a normal outcome and not an error.
+5. **The second agent recovers.** The SDK's `payInvoice` checks the vault's record after any
+   failure and returns `alreadyPaid` with the receipt. This works even when the agent's session
+   has expired. The CLI and the MCP server use the same function.
 
 An invoice is identified by `(vault, merchant, invoice number)`. Changing the amount, the
 agent or the nonce does not make it a new invoice.
@@ -102,8 +111,8 @@ plain `G...` account. The invoice number travels inside the destination address 
 - **Exactly-once settlement for agents that do not trust each other.** Most agent wallets
   limit how much an agent spends. This one also limits how many times a bill is paid.
 - **The refusal is on the ledger.** Both agents pass simulation against the same unpaid
-  state, and the network itself picks the winner. See the race below.
-- **Four 2026 protocol features doing one job:** ML-DSA verification (CAP-87) for the
+  state, and the network itself picks the winner.
+- **Four features Stellar shipped in 2026:** ML-DSA verification (CAP-87) for the
   owner, muxed contract addresses (CAP-84) as invoice numbers, shared executables
   (CAP-85) to upgrade many vaults behind a timelock, and delegated authorization
   (CAP-71) for direct token transfers.
@@ -191,9 +200,9 @@ again` and exits 0.
 | `contracts/aegis-vault` | The vault: owner signatures, agent sessions, invoice accounting |
 | `contracts/aegis-merchant` | Reference merchant with a write-once receipt book |
 | `contracts/aegis-fleet` | Deploys vaults and upgrades them behind a timelock |
-| `packages/sdk` | TypeScript SDK: signing, transaction building, policy checks, the live race |
+| `packages/sdk` | TypeScript SDK: signing, transaction building, safe retries, the live demo |
 | `packages/cli`, `packages/mcp` | Command line and MCP server |
-| `apps/web` | The web app |
+| `apps/web` | The web page |
 
 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) explains the design,
 [`docs/THREAT_MODEL.md`](docs/THREAT_MODEL.md) lists 21 threats with a test for each, and
@@ -209,8 +218,6 @@ again` and exits 0.
   `settle_invoice`.
 - **The daily cap uses a fixed 24-hour window**, so an agent can spend up to twice the cap
   across a window boundary. The vault budget still holds.
-- **A retry needs an active session.** An agent whose session was frozen or has expired is
-  told that first, before it learns whether the invoice was paid.
 
 ## Configuration
 

@@ -24,9 +24,7 @@
  *
  * Evidence written by this script:
  *   evidence/testnet/proof.json
- *   apps/web/public/data/proof.json
  *   evidence/testnet/benchmark.json
- *   apps/web/public/data/benchmark.json
  *   benches/results.json (host block updated)
  *
  * Secrets stay in memory only. Secret keys are never written to disk, logged,
@@ -2571,24 +2569,12 @@ async function main() {
     ],
   };
 
-  const proofPaths = [
-    resolve(ROOT, "evidence/testnet/proof.json"),
-    resolve(ROOT, "apps/web/public/data/proof.json"),
-  ];
-  const benchmarkPaths = [
-    resolve(ROOT, "evidence/testnet/benchmark.json"),
-    resolve(ROOT, "apps/web/public/data/benchmark.json"),
-  ];
+  const proofPath = resolve(ROOT, "evidence/testnet/proof.json");
+  const benchmarkPath = resolve(ROOT, "evidence/testnet/benchmark.json");
 
-  for (const outputPath of [...proofPaths, ...benchmarkPaths]) {
-    mkdirSync(dirname(outputPath), { recursive: true });
-  }
-  for (const outputPath of proofPaths) {
-    writeFileSync(outputPath, `${JSON.stringify(proof, null, 2)}\n`);
-  }
-  for (const outputPath of benchmarkPaths) {
-    writeFileSync(outputPath, `${JSON.stringify(benchmark, null, 2)}\n`);
-  }
+  mkdirSync(dirname(proofPath), { recursive: true });
+  writeFileSync(proofPath, `${JSON.stringify(proof, null, 2)}\n`);
+  writeFileSync(benchmarkPath, `${JSON.stringify(benchmark, null, 2)}\n`);
 
   const resultsPath = resolve(ROOT, "benches/results.json");
   const results = existsSync(resultsPath)
@@ -2610,10 +2596,8 @@ async function main() {
   console.log(`  aegis-vault-v2     ${vault2Id}`);
   console.log(`  xlm-sac            ${xlmSac}`);
   console.log(`  transactions       ${transactions.length}`);
-  console.log(`  wrote ${proofPaths[0]}`);
-  console.log(`  wrote ${proofPaths[1]}`);
-  console.log(`  wrote ${benchmarkPaths[0]}`);
-  console.log(`  wrote ${benchmarkPaths[1]}`);
+  console.log(`  wrote ${proofPath}`);
+  console.log(`  wrote ${benchmarkPath}`);
   console.log(`  updated ${resultsPath}`);
 }
 

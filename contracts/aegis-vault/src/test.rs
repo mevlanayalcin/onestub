@@ -2025,7 +2025,7 @@ fn test_executable_pin_requires_root() {
     f.env.set_auths(&[entry]);
     // The owner-authorized swap itself needs a built wasm code entry, which a
     // unit-test host does not have, so the executable switch is verified against
-    // a real network by `scripts/verify_judges.sh`. What is verified here is that
+    // a real network by `scripts/check-testnet-proof.mjs`. What is verified here is that
     // a delegate cannot even attempt it.
     let denied = f.client().try_detach_to_pinned_wasm(&new_hash);
     assert!(denied.is_err(), "a delegate must not pin the executable");

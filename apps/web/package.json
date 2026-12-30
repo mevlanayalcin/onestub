@@ -2,7 +2,7 @@
   "name": "@aegispq/web",
   "version": "0.1.0",
   "private": true,
-  "description": "AegisPQ static evidence app: local ML-DSA keygen and signing, offline policy simulation, muxed address generator, benchmark table and verification evidence.",
+  "description": "The AegisPQ demo page: kill an agent mid-payment on Stellar Testnet.",
   "license": "MIT",
   "author": "mevlanayalcin",
   "type": "module",
@@ -15,6 +15,7 @@
   },
   "dependencies": {
     "@aegispq/sdk": "0.1.0",
+    "@fontsource-variable/libre-franklin": "5.3.1",
     "@stellar/stellar-sdk": "17.4.0",
     "react": "18.3.1",
     "react-dom": "18.3.1"

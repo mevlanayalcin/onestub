@@ -20,7 +20,7 @@
     "demo": "./scripts/demo.sh",
     "predemo:live": "npm run build -w @aegispq/sdk --silent",
     "demo:live": "node scripts/live-demo.mjs",
-    "verify": "./tests/verify_judges.sh"
+    "verify": "./tests/verify.sh"
   },
   "overrides": {
     "axios": "1.22.0"

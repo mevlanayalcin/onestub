@@ -14,7 +14,7 @@ npm 11.19.1
 
 The release wasm was built with stellar-cli 30.0.1 (f2a7b74175c34585f3b30a1abf42a2d41cbcc390),
 and `node scripts/embed-wasm.mjs --check` passed.
-`scripts/demo.sh` and `tests/verify_judges.sh` fetch npm and cargo dependencies
+`scripts/demo.sh` and `tests/verify.sh` fetch npm and cargo dependencies
 themselves when they are missing. Randomised proptest snapshots are no longer
 tracked.
 
@@ -76,13 +76,13 @@ parses `docs/THREAT_MODEL.md` and fails if a named Rust test function is absent.
 ## TypeScript tests
 
 ```
-npm test -w @aegispq/sdk    # 7 files, 51 tests
-npm test -w @aegispq/cli    # 1 file, 23 tests
-npm test -w @aegispq/mcp    # 1 file, 20 tests
-npm test -w @aegispq/web    # 2 files, 6 tests
+npm test -w @aegispq/sdk    # 8 files, 59 tests
+npm test -w @aegispq/cli    # 1 file, 26 tests
+npm test -w @aegispq/mcp    # 1 file, 23 tests
+npm test -w @aegispq/web    # 1 file, 4 tests
 ```
 
-All passed. `npm test` at the workspace root reports 100 tests passed.
+All passed. `npm test` at the workspace root reports 112 tests passed.
 
 The SDK suite covers:
 
@@ -93,6 +93,8 @@ The SDK suite covers:
 - Owner authorization entry: both factors present, no delegate smuggling.
 - Muxed `None` vs `Some(0)` and `u64::MAX`.
 - Duplicate receipt detection.
+- `payInvoice`: paid, already paid (also with an expired session), failed, and sent without a
+  result.
 - Policy vertical slice (20 policy cases + unfunded-source RPC read test).
 
 The CLI suite covers `settle` destinations `C...`, `G...`, `W...` and `M...`,
@@ -107,15 +109,16 @@ npm run typecheck --workspaces --if-present
 npm run build
 ```
 
-Both PASS. `npm run build` emits `packages/*/dist` and `apps/web/dist`
-(688 modules, `dist/assets/index-BSQhqXZu.js` 885.51 kB / 207.07 kB gzip).
+Both PASS. `npm run build` emits `packages/*/dist` and `apps/web/dist`.
 
 ## Live demo
 
-`npm run demo:live` is the Node-only live demo. It deploys a fresh vault and
-merchant on Testnet from the embedded release wasm, approves one invoice, and
-runs the two-agent race in about 40 seconds. The web app exposes the same flow
-as panel 01.
+`npm run demo:live` needs only Node. It opens a vault and a merchant on Testnet from the
+embedded release wasm and approves two invoices. Agent A runs in its own process and is
+killed with SIGKILL as soon as its payment is sent; agent B starts, tries to pay the same
+invoice and is told it is already paid. Then both agents pay the second invoice in the same
+ledger and one is refused there. The run ends by reading the totals back from the ledger and
+fails unless each invoice was paid once. The web page runs the same code with web workers.
 
 ## wasm
 
@@ -220,10 +223,10 @@ aegispq receipt --merchant C... --vault C... --invoice 1
 
 ## Edge cases and risks
 
-- **Live Testnet contracts & RPC retention.** Deployed contracts run on Stellar Testnet with zero-value Testnet XLM. Soroban Testnet RPC retains recent ledgers (~24h to 7d depending on node pruning) and Testnet resets periodically; `./tests/verify_judges.sh` and `scripts/collect-evidence.mjs` verify `evidence/testnet/proof.json` locally first (including `fn === "settle_invoice"` and `contract === vault` on `workerATxHash`), then dynamically look up all 30 committed successful transactions on Soroban Testnet RPC (plus a fail-closed deep envelope and fee verification on `workerATxHash`) with automatic Horizon Testnet archival fallback (`https://horizon-testnet.stellar.org`), and verify the FAILED duplicate transaction on Horizon. The check reports `SKIPPED` (never `PASS` or false `FAIL`) if both endpoints report `NOT_FOUND`/404, are unreachable, or `AEGISPQ_OFFLINE=1` is set.
+- **Live Testnet contracts & RPC retention.** Deployed contracts run on Stellar Testnet with zero-value Testnet XLM. Soroban Testnet RPC retains recent ledgers (~24h to 7d depending on node pruning) and Testnet resets periodically; `./tests/verify.sh` and `scripts/collect-evidence.mjs` verify `evidence/testnet/proof.json` locally first (including `fn === "settle_invoice"` and `contract === vault` on `workerATxHash`), then dynamically look up all 30 committed successful transactions on Soroban Testnet RPC (plus a fail-closed deep envelope and fee verification on `workerATxHash`) with automatic Horizon Testnet archival fallback (`https://horizon-testnet.stellar.org`), and verify the FAILED duplicate transaction on Horizon. The check reports `SKIPPED` (never `PASS` or false `FAIL`) if both endpoints report `NOT_FOUND`/404, are unreachable, or `AEGISPQ_OFFLINE=1` is set.
 - **Upgrade WASM provenance.** In `scripts/testnet_prove.mjs` (`aegis_vault_v2_upgrade.wasm`, SHA-256 `4f21bf2451ed7fca7d01a401a5c77ebfa59a912b69b3e50ee8adb33396396b9d`), the v2 upgrade artifact is deterministically derived in-script by appending custom section `aegispq-v2` to the compiled release `aegis_vault.wasm` (`336ff1f43424f1d6c35ad2a5d3f0b96ba8e87fe5b9c98e7c7fa2b8ec9564fda7`), proving CAP-85 upgrade execution end-to-end without maintaining a duplicate contract crate.
 - **Offline fixture.** `tests/fixtures/state.json` is Testnet-shaped and marked as a fixture for deterministic CI dry-runs.
-- **Browser mirror.** `apps/web` runs the same `@aegispq/sdk` policy evaluator locally, while the Soroban contract re-checks every condition on-chain. Panel 01 runs the same live deploy and race flow as `npm run demo:live` with throwaway Testnet keys kept in the tab.
+- **Web page.** `apps/web` runs the live demo with throwaway Testnet keys kept in the tab. The Soroban contract checks every condition on-chain.
 - **Protocol 30 dependency.** Contracts pin `soroban-sdk = "=30.0.0"`; the wasm build requires `stellar-cli >= 30.0.0`.
 - **Merchant receipts are optional.** `settle_invoice` accepts a merchant contract with `record_receipt` (`receipt_recorded = true`), a contract without it (`receipt_recorded = false`), or a plain `G...` account through its `M...` address (`receipt_recorded = false`). The vault's own `Paid` record is what makes a settlement final. A merchant that has a receipt book and refuses with a contract error reverts the whole settlement with `MerchantRejectedReceipt` (#44). A malicious merchant can still refuse to record a receipt by not exposing `record_receipt`, and direct SAC `transfer` invocations via root or CAP-71 `__check_auth` mark the invoice `Paid` inside `aegis-vault` without invoking `aegis-merchant::record_receipt` or emitting `InvoiceSettled` / `ReceiptRecorded`. Recovery assumes settlement went through `settle_invoice`; otherwise use `is_paid` and the vault state.
 - **Dependency security triage (`npm audit`).** `npm audit --omit=dev` reports 0 vulnerabilities as of 2026-12-30, axios is pinned to 1.22.0 through an npm override. The remaining `npm audit` findings are in dev and test tooling.
@@ -235,4 +238,3 @@ aegispq receipt --merchant C... --vault C... --invoice 1
 - One token per vault.
 - No x402 endpoint yet.
 - The CAP-71 delegated path is unit-tested but not exercised on Testnet.
-- A session must be active for a retry to reach the `AlreadyPaid` answer.

@@ -9,12 +9,12 @@ response can recover it without sharing a database.
 ## Layers
 
 ```
-apps/web (static React + Vite)
-        │  local keygen, FIPS 204 signing, policy mirror, muxed generator, live race panel
+apps/web (one static page)
+        │  the live demo: each agent runs in its own web worker
         ▼
 packages/sdk (@aegispq/sdk)
         │  domain separation, auth entries, XDR builders, policy, decode, receipts,
-        │  embedded release wasm, live deploy and race
+        │  safe retries, embedded release wasm, live demo
         ├──────────────┐
         ▼              ▼
 packages/cli      packages/mcp
@@ -48,9 +48,16 @@ packages/cli      packages/mcp
   final. A merchant contract that keeps a receipt book and refuses with a
   contract error reverts the whole settlement with `MerchantRejectedReceipt`
   (#44).
-- The web app is a mirror and an inspector, except panel 01 which can deploy a
-  throwaway Testnet vault and submit race transactions using keys kept in the
-  tab. It is not a security boundary; the contract re-checks every condition.
+- The web page runs the live demo with throwaway Testnet keys that stay in the tab.
+  It is not a security boundary; the contract checks every condition.
+
+## Retrying after a crash
+
+`payInvoice` in `packages/sdk/src/pay.ts` is the one place where an agent pays, used
+by the CLI, the MCP server and the demo. It signs, sends and waits. On any failure it
+reads the vault's `is_paid`, which needs no session, and reports `alreadyPaid` with the
+merchant's receipt when the invoice is settled. A transaction that was sent but has no
+result yet is reported as `unknown`. Calling again is safe in every case.
 
 ## What makes a signature valid
 
@@ -104,4 +111,4 @@ threshold and target.
    record.
 
 The full sequence is covered by `contracts/aegis-vault/src/test.rs` and the
-offline mirror in `apps/web/src/demo.ts`.
+offline slice in `tests/vertical-slice.mjs`.

@@ -14,9 +14,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { Keypair, StrKey, scValToNative, xdr } from "@stellar/stellar-sdk";
 import {
   assertOneDebitPerInvoice,
-  decodeReceipt,
   decodeSessionView,
-  decodeSettlement,
   decodeVaultState,
   encodeMuxedContract,
   decodeMuxedContract,
@@ -27,21 +25,22 @@ import {
   fundWithFriendbot,
   i128Arg,
   invoiceDestination,
+  payInvoice,
+  readReceipt,
   settlementReceipt,
-  signAccountAuthorization,
   signRootAuthorization,
   approveCall,
   freezeSessionCall,
   getInvoiceCall,
   getSessionCall,
   isPaidCall,
-  merchantReceiptCall,
   registerSessionCall,
   revokeInvoiceCall,
   revokeSessionCall,
   settleCall,
   VaultError,
   type ContractCall,
+  type MerchantReceipt,
   type SettlementReceipt,
   type SubmissionResult,
 } from "@aegispq/sdk";
@@ -236,23 +235,20 @@ export async function receipt(args: ParsedArgs): Promise<CommandResult> {
     return ok(record, `receipt: ${record.amount} stroops for invoice ${invoiceId}`);
   }
   const client = clientFor(args, loadWorkerOrEphemeral(args));
-  const value = await client.read(
-    merchantReceiptCall({ merchant, vault, invoiceId }),
-  );
-  const native = scValToNative(value);
-  if (native === null || native === undefined) {
-    return denied({ receipt: null }, "no receipt for this invoice");
-  }
-  const decoded = decodeReceipt(value);
-  return ok(
-    {
-      invoiceId: decoded.invoiceId.toString(),
-      token: decoded.token,
-      amount: decoded.amount.toString(),
-      firstSeenAt: decoded.firstSeenAt.toString(),
-    },
-    `receipt: ${decoded.amount} stroops for invoice ${invoiceId}`,
-  );
+  const record = await readReceipt(client, { vault, merchant, invoiceId });
+  if (!record) return denied({ receipt: null }, "no receipt for this invoice");
+  return ok(formatReceipt(record), `receipt: ${record.amount} stroops for invoice ${invoiceId}`);
+}
+
+function formatReceipt(receipt: MerchantReceipt | null) {
+  return receipt
+    ? {
+        invoiceId: receipt.invoiceId.toString(),
+        token: receipt.token,
+        amount: receipt.amount.toString(),
+        firstSeenAt: receipt.firstSeenAt.toString(),
+      }
+    : null;
 }
 
 function resolveMerchant(merchant: string, invoiceId: bigint): { merchant: string; destination: string } {
@@ -268,56 +264,20 @@ function resolveMerchant(merchant: string, invoiceId: bigint): { merchant: strin
   }
 }
 
-function isAlreadyPaidError(error: unknown): boolean {
-  const message = error instanceof Error ? error.message : String(error);
-  return message.includes("Error(Contract, #22)");
-}
-
-async function readMerchantReceipt(
-  client: SorobanClient,
-  merchant: string,
-  vault: string,
-  invoiceId: bigint,
-): Promise<unknown | null> {
-  if (merchant.startsWith("G")) return null;
-  try {
-    const value = await client.read(merchantReceiptCall({ merchant, vault, invoiceId }));
-    const native = scValToNative(value);
-    if (native === null || native === undefined) return null;
-    const decoded = decodeReceipt(value);
-    return {
-      invoiceId: decoded.invoiceId.toString(),
-      token: decoded.token,
-      amount: decoded.amount.toString(),
-      firstSeenAt: decoded.firstSeenAt.toString(),
-    };
-  } catch {
-    return null;
-  }
-}
-
-async function readIsPaid(
-  client: SorobanClient,
-  merchant: string,
-  vault: string,
-  invoiceId: bigint,
-): Promise<boolean> {
-  try {
-    return scValToNative(await client.read(isPaidCall({ vault, merchant, invoiceId }))) === true;
-  } catch {
-    return false;
-  }
-}
-
-async function alreadySettled(
-  client: SorobanClient,
+function alreadySettled(
   vault: string,
   merchant: string,
   invoiceId: bigint,
-): Promise<CommandResult> {
-  const receipt = await readMerchantReceipt(client, merchant, vault, invoiceId);
+  receipt: MerchantReceipt | null,
+): CommandResult {
   return ok(
-    { alreadySettled: true, vault, merchant, invoiceId: invoiceId.toString(), receipt },
+    {
+      alreadySettled: true,
+      vault,
+      merchant,
+      invoiceId: invoiceId.toString(),
+      receipt: formatReceipt(receipt),
+    },
     `invoice ${invoiceId} is already settled; it was not paid again`,
   );
 }
@@ -331,9 +291,14 @@ export async function settle(args: ParsedArgs): Promise<CommandResult> {
   const worker = loadWorker(keystore);
   const { merchant, destination } = resolveMerchant(requestedMerchant, invoiceId);
 
-  const call = settleCall({ vault, worker: worker.publicKey(), merchant: destination, invoiceId, amount });
-
   if (args.booleans.has("dry-run-only")) {
+    const call = settleCall({
+      vault,
+      worker: worker.publicKey(),
+      merchant: destination,
+      invoiceId,
+      amount,
+    });
     return ok(
       { call: call.fn, args: call.args.length, worker: worker.publicKey(), destination },
       `built ${call.fn} for invoice ${invoiceId}; not submitted (--dry-run-only)`,
@@ -341,45 +306,35 @@ export async function settle(args: ParsedArgs): Promise<CommandResult> {
   }
 
   const client = clientFor(args, worker);
-  const ledger = await client.latestLedger();
-  const auth = await signAccountAuthorization({
-    call,
-    keypair: worker,
-    networkPassphrase: client.config.passphrase,
-    expirationLedger: expirationFor(ledger),
-  });
-  let result: SubmissionResult;
-  try {
-    result = await client.submit(call, [auth]);
-  } catch (error) {
-    if (isAlreadyPaidError(error)) return alreadySettled(client, vault, merchant, invoiceId);
-    throw error;
+  const outcome = await payInvoice(client, worker, { vault, merchant, invoiceId, amount });
+  if (outcome.status === "alreadyPaid") {
+    return alreadySettled(vault, merchant, invoiceId, outcome.receipt);
   }
-  if (result.status !== "SUCCESS") {
-    if (
-      isAlreadyPaidError(result.error) ||
-      (await readIsPaid(client, merchant, vault, invoiceId))
-    ) {
-      return alreadySettled(client, vault, merchant, invoiceId);
-    }
-    return denied(result, `settlement failed: ${result.error ?? result.status}`);
+  if (outcome.status === "failed") {
+    return denied(
+      outcome.submission,
+      `settlement failed: ${outcome.submission.error ?? outcome.submission.status}`,
+    );
   }
-  if (!result.returnValue) {
-    return ok(result, `settled invoice ${invoiceId} in ${result.hash}`);
+  if (outcome.status === "unknown") {
+    return {
+      exitCode: 3,
+      payload: { pending: true, hash: outcome.submission.hash },
+      human: `invoice ${invoiceId} was sent in ${outcome.submission.hash} but has no result yet; run the same command again`,
+    };
   }
-  const settlement = decodeSettlement(result.returnValue);
   const receipt: SettlementReceipt = settlementReceipt({
     network: client.config.name,
     vault,
     worker: worker.publicKey(),
-    settlement,
-    ledger: result.ledger,
-    txHash: result.hash,
-    feeStroops: result.feeCharged,
+    settlement: outcome.settlement,
+    ledger: outcome.submission.ledger,
+    txHash: outcome.submission.hash,
+    feeStroops: outcome.submission.feeCharged,
   });
   return ok(
-    { ...result, receipt },
-    `settled invoice ${invoiceId} in ${result.hash} (ledger ${result.ledger})`,
+    { ...outcome.submission, receipt },
+    `settled invoice ${invoiceId} in ${outcome.submission.hash} (ledger ${outcome.submission.ledger})`,
   );
 }
 

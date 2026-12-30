@@ -10,7 +10,6 @@
  *   2 - live chain verification failed (explicit FAILED status or field mismatch)
  *   3 - live chain check skipped (offline mode, network unreachable/rate-limited, or retention expired)
  */
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,10 +19,6 @@ const EXPECTED_TXS = 30;
 const DEFAULT_RPC_URL = process.env.STELLAR_RPC_URL || "https://soroban-testnet.stellar.org";
 const DEFAULT_HORIZON_URL =
   process.env.STELLAR_HORIZON_URL || "https://horizon-testnet.stellar.org";
-
-function sha256File(path) {
-  return createHash("sha256").update(readFileSync(path)).digest("hex");
-}
 
 function readJson(path, label) {
   if (!existsSync(path)) {
@@ -41,22 +36,9 @@ function assert(condition, message) {
 export function verifyOfflineIntegrity() {
   const proofPath = resolve(ROOT, "evidence/testnet/proof.json");
   const benchPath = resolve(ROOT, "evidence/testnet/benchmark.json");
-  const webProofPath = resolve(ROOT, "apps/web/public/data/proof.json");
-  const webBenchPath = resolve(ROOT, "apps/web/public/data/benchmark.json");
 
   const proof = readJson(proofPath, "evidence/testnet/proof.json");
   const bench = readJson(benchPath, "evidence/testnet/benchmark.json");
-  assert(existsSync(webProofPath), "missing apps/web/public/data/proof.json");
-  assert(existsSync(webBenchPath), "missing apps/web/public/data/benchmark.json");
-
-  assert(
-    sha256File(proofPath) === sha256File(webProofPath),
-    "SHA-256 mismatch between evidence/testnet/proof.json and apps/web/public/data/proof.json",
-  );
-  assert(
-    sha256File(benchPath) === sha256File(webBenchPath),
-    "SHA-256 mismatch between evidence/testnet/benchmark.json and apps/web/public/data/benchmark.json",
-  );
 
   assert(proof.status === "testnet_verified", `unexpected proof.status: ${proof.status}`);
   assert(proof.protocolVersion === 30, `unexpected protocolVersion: ${proof.protocolVersion}`);

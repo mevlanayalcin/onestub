@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Verification matrix for reviewers.
+# Every check in one table.
 #
 # Each row runs a real command and prints PASS, FAIL or SKIPPED. SKIPPED means a
 # required external tool or credential is absent; it is never counted as a pass.
