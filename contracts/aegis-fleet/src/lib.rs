@@ -27,9 +27,9 @@ mod test;
 pub const PROTOCOL_TAG: &[u8; 10] = b"AegisPQ:v1";
 pub const MESSAGE_PREFIX: &[u8; 17] = b"AegisPQ:fleet:v1:";
 
-const INSTANCE_TTL_THRESHOLD: u32 = 480;
+const INSTANCE_TTL_THRESHOLD: u32 = INSTANCE_TTL_EXTEND - 17_280;
 const INSTANCE_TTL_EXTEND: u32 = 518_400;
-const REF_TTL_THRESHOLD: u32 = 480;
+const REF_TTL_THRESHOLD: u32 = REF_TTL_EXTEND - 17_280;
 const REF_TTL_EXTEND: u32 = 518_400;
 
 /// Operation discriminants. Each one is mixed into the signed message, so a

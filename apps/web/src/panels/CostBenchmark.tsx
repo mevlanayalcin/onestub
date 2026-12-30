@@ -1,5 +1,5 @@
 /**
- * Panel 5 — protocol cost.
+ * Panel 6 — protocol cost.
  *
  * Measured rows come from `public/data/benchmark.json`, which the cost harness
  * writes after a real testnet run. Until then the panel shows the fixed
@@ -68,7 +68,7 @@ export function CostBenchmark() {
 
   return (
     <Panel
-      index="05"
+      index="06"
       title="Protocol Cost Benchmark"
       kicker="What a post-quantum authorization costs in bytes, host CPU instructions and stroops compared with an Ed25519 signature."
     >

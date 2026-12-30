@@ -171,7 +171,6 @@ export function asBoolean(value: unknown): boolean {
 
 export function asBytes(value: unknown): Uint8Array {
   if (value instanceof Uint8Array) return value;
-  if (value instanceof Buffer) return new Uint8Array(value);
   throw new Error("expected bytes");
 }
 

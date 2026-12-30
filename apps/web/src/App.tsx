@@ -1,12 +1,14 @@
 /**
  * Dashboard shell.
  *
- * Five panels, each one runnable on its own: the testnet record, the signature
- * workbench, the settlement policy, the muxed address router and the cost
- * comparison. No wallet is connected and nothing here signs for the ledger.
+ * Six panels, each one runnable on its own: the live race, the testnet record,
+ * the signature workbench, the settlement policy, the muxed address router and
+ * the cost comparison. No wallet is connected; only the race panel submits
+ * transactions, using throwaway Testnet keys kept in the tab.
  */
 
 import { PROTOCOL_TAG } from "@aegispq/sdk";
+import { LiveRace } from "./panels/LiveRace";
 import { ProofExplorer } from "./panels/ProofExplorer";
 import { MlDsaWorkbench } from "./panels/MlDsaWorkbench";
 import { FailoverSimulator } from "./panels/FailoverSimulator";
@@ -24,7 +26,7 @@ export default function App() {
           <div>
             <h1 className="masthead__title">AegisPQ</h1>
             <p className="masthead__tagline">
-              Post-quantum bounded agent settlement on Stellar
+              Pay each invoice once, even when an agent crashes and retries
             </p>
           </div>
         </div>
@@ -52,9 +54,10 @@ export default function App() {
       <main className="stack">
         <Banner tone="warn" title="Testnet only">
           Every amount in this app is <Mono>Testnet XLM</Mono> in stroops. Testnet XLM has no
-          market value. No wallet is connected, no key leaves this tab, and nothing here submits a
-          transaction.
+          market value. No wallet is connected, keys stay in this tab, and only the race panel
+          submits transactions.
         </Banner>
+        <LiveRace />
         <ProofExplorer />
         <MlDsaWorkbench />
         <FailoverSimulator />

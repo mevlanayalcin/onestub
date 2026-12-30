@@ -18,11 +18,14 @@
 import { readFileSync } from "node:fs";
 import { Keypair, scValToNative } from "@stellar/stellar-sdk";
 import {
+  decodeInvoiceDestination,
   decodeMuxedContract,
   decodeReceipt,
   decodeSettlement,
   decodeVaultState,
   evaluateSettlement,
+  invoiceDestination,
+  isPaidCall,
   merchantReceiptCall,
   networkConfig,
   parseState,
@@ -86,12 +89,15 @@ export const TOOLS: ToolDefinition[] = [
   {
     name: "submit_payment",
     description:
-      "Settle one owner-approved invoice. Evaluates the local policy mirror before submission when AEGISPQ_STATE is set (the on-chain vault enforces every policy invariant regardless), enforces AEGISPQ_MAX_PER_TX when configured, and requires a worker keystore.",
+      "Settle one owner-approved invoice. Evaluates the local policy mirror before submission when AEGISPQ_STATE is set (the on-chain vault enforces every policy invariant regardless), enforces AEGISPQ_MAX_PER_TX when configured, and requires a worker keystore. If the invoice is already paid, returns alreadySettled with the receipt instead of failing.",
     inputSchema: {
       type: "object",
       properties: {
         vault: { type: "string" },
-        merchant: { type: "string", description: "Muxed contract destination (W...)" },
+        merchant: {
+          type: "string",
+          description: "Merchant destination: C..., G..., W..., or M...; a muxed id must equal invoiceId",
+        },
         invoiceId: { type: "string" },
         amount: { type: "string", description: "Amount in stroops" },
       },
@@ -291,6 +297,110 @@ function dryRunPolicy(
   return { text: JSON.stringify(decision), isError: !decision.allowed };
 }
 
+function isAlreadyPaidError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("Error(Contract, #22)");
+}
+
+function resolveSubmitMerchant(
+  destination: string,
+  invoiceId: bigint,
+): { ok: true; base: string; destination: string } | { ok: false; decision: PolicyDecision } {
+  try {
+    const resolved = invoiceDestination(destination, invoiceId);
+    const base =
+      destination.startsWith("W") || destination.startsWith("M")
+        ? decodeInvoiceDestination(destination).address
+        : destination;
+    return { ok: true, base, destination: resolved };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (/encodes invoice/.test(message)) {
+      return {
+        ok: false,
+        decision: {
+          allowed: false,
+          code: "MuxedIdMismatch",
+          numeric: VaultError.MuxedIdMismatch,
+          reason: message,
+        },
+      };
+    }
+    return {
+      ok: false,
+      decision: {
+        allowed: false,
+        code: "NotAMuxedContractStrkey",
+        numeric: VaultError.NotAMuxedContractStrkey,
+        reason: "invalid merchant destination",
+      },
+    };
+  }
+}
+
+function stateReceipt(
+  state: VaultStateFile,
+  vault: string,
+  merchant: string,
+  invoiceId: bigint,
+) {
+  return state.receipts?.find(
+    (entry) =>
+      entry.payerVault === vault &&
+      BigInt(entry.invoiceId) === invoiceId &&
+      (entry.merchant
+        ? entry.merchant === merchant
+        : state.invoices.some(
+            (inv) => inv.merchant === merchant && BigInt(inv.invoiceId) === invoiceId,
+          )),
+  );
+}
+
+async function readRpcReceipt(
+  rpc: SorobanClient,
+  merchant: string,
+  vault: string,
+  invoiceId: bigint,
+): Promise<unknown | null> {
+  if (merchant.startsWith("G")) return null;
+  try {
+    const value = await rpc.read(
+      merchantReceiptCall({ merchant, vault, invoiceId }),
+    );
+    const native = scValToNative(value);
+    if (native === null || native === undefined) return null;
+    const decoded = decodeReceipt(value);
+    return {
+      invoiceId: decoded.invoiceId.toString(),
+      token: decoded.token,
+      amount: decoded.amount.toString(),
+      firstSeenAt: decoded.firstSeenAt.toString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function readIsPaid(
+  rpc: SorobanClient,
+  merchant: string,
+  vault: string,
+  invoiceId: bigint,
+): Promise<boolean> {
+  try {
+    return scValToNative(await rpc.read(isPaidCall({ vault, merchant, invoiceId }))) === true;
+  } catch {
+    return false;
+  }
+}
+
+function alreadySettled(receipt: unknown): ToolResult {
+  return {
+    text: JSON.stringify({ submitted: false, alreadySettled: true, receipt }),
+    isError: false,
+  };
+}
+
 async function submitPayment(
   args: Record<string, unknown>,
   ctx: ToolContext,
@@ -317,7 +427,7 @@ async function submitPayment(
     };
   }
 
-  const resolved = resolvePolicyMerchant(merchant, invoiceId, true);
+  const resolved = resolveSubmitMerchant(merchant, invoiceId);
   if (!resolved.ok) {
     return {
       text: JSON.stringify({ submitted: false, ...resolved.decision }),
@@ -335,19 +445,22 @@ async function submitPayment(
     const decision = evaluateSettlement(
       {
         worker: worker.publicKey(),
-        merchant: resolved.policyMerchant,
+        merchant: resolved.base,
         invoiceId,
         token: state.token,
         amount,
       },
       settlementContext({
         state,
-        merchant: resolved.policyMerchant,
+        merchant: resolved.base,
         invoiceId,
         worker: worker.publicKey(),
       }),
     );
     if (!decision.allowed) {
+      if (decision.code === "AlreadyPaid") {
+        return alreadySettled(stateReceipt(state, vault, resolved.base, invoiceId) ?? null);
+      }
       return {
         text: JSON.stringify({ submitted: false, ...decision }),
         isError: true,
@@ -359,7 +472,7 @@ async function submitPayment(
   const call = settleCall({
     vault,
     worker: worker.publicKey(),
-    merchant,
+    merchant: resolved.destination,
     invoiceId,
     amount,
   });
@@ -370,8 +483,25 @@ async function submitPayment(
     networkPassphrase: rpc.config.passphrase,
     expirationLedger: ledger + 100,
   });
-  const result = await rpc.submit(call, [auth]);
+  const receiptFor = async (): Promise<unknown | null> =>
+    ctx.state
+      ? stateReceipt(stateFor(ctx), vault, resolved.base, invoiceId) ?? null
+      : readRpcReceipt(rpc, resolved.base, vault, invoiceId);
+  let result;
+  try {
+    result = await rpc.submit(call, [auth]);
+  } catch (error) {
+    if (isAlreadyPaidError(error)) return alreadySettled(await receiptFor());
+    throw error;
+  }
   if (result.status !== "SUCCESS" || !result.returnValue) {
+    if (
+      result.status === "FAILED" &&
+      (isAlreadyPaidError(result.error) ||
+        (await readIsPaid(rpc, resolved.base, vault, invoiceId)))
+    ) {
+      return alreadySettled(await receiptFor());
+    }
     return {
       text: JSON.stringify({ submitted: false, ...result }),
       isError: true,
@@ -402,16 +532,7 @@ async function getReceipt(
 
   if (ctx.state) {
     const state = stateFor(ctx);
-    const record = state.receipts?.find(
-      (entry) =>
-        entry.payerVault === vault &&
-        BigInt(entry.invoiceId) === invoiceId &&
-        (entry.merchant
-          ? entry.merchant === merchant
-          : state.invoices.some(
-              (inv) => inv.merchant === merchant && BigInt(inv.invoiceId) === invoiceId,
-            )),
-    );
+    const record = stateReceipt(state, vault, merchant, invoiceId);
     return {
       text: JSON.stringify({ receipt: record ?? null }),
       isError: record === undefined,

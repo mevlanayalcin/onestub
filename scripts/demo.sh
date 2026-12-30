@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
 # AegisPQ one-command demo.
 #
-# Everything in the default run is offline and reproducible: contract tests,
+# After the first dependency download everything runs offline: contract tests,
 # TypeScript tests, an owner/worker keystore, a policy dry run against an
 # offline state fixture, the two-worker vertical slice and the cost harness.
 #
-# It never submits a transaction and never spends Testnet XLM. The deploy stage
-# is printed as SKIPPED unless STELLAR_CLI and a funded key are both available.
+# It never submits a transaction. `npm run demo:live` is the on-chain demo.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -26,6 +25,10 @@ cat <<'TEXT'
 Everything below runs locally. Amounts are Testnet XLM in stroops; Testnet XLM
 has no market value. No wallet, API key or funded account is used.
 TEXT
+
+section "Fetch dependencies (skipped when they are already here)"
+[ -d node_modules ] || npm ci --no-audit --no-fund
+cargo fetch --locked
 
 section "Build the SDK, CLI, MCP server and static app"
 npm run build --silent
@@ -78,19 +81,18 @@ node tests/vertical-slice.mjs
 section "Protocol 30 cost harness"
 node benches/protocol30-bench.mjs --json "$TMP/bench.json"
 
-section "Testnet deployment"
+section "Release wasm"
 if command -v stellar >/dev/null 2>&1; then
   echo "stellar CLI found: $(stellar --version | head -1)"
   echo "Building wasm for the vault, merchant and fleet contracts."
   stellar contract build --manifest-path contracts/aegis-vault/Cargo.toml
   stellar contract build --manifest-path contracts/aegis-merchant/Cargo.toml
   stellar contract build --manifest-path contracts/aegis-fleet/Cargo.toml
-  echo "SKIPPED deploy/settle: this demo holds no funded Testnet account and"
-  echo "does not submit transactions. Point AEGISPQ_BENCH_* at a deployed vault"
-  echo "to record host costs with benches/protocol30-bench.mjs."
 else
-  echo "SKIPPED: stellar CLI not on PATH; wasm build and deploy were not run."
+  echo "SKIPPED wasm build: stellar CLI not on PATH."
 fi
+echo "This offline demo submits no transaction. To deploy your own vault on"
+echo "Testnet and race two agents against it, run: npm run demo:live"
 
 section "Done"
 echo "PASS offline demo complete. Evidence: tests/verify_judges.sh"

@@ -1681,6 +1681,169 @@ fn test_ttl_extension_at_boundary() {
     assert!(after >= 480, "settlement must refresh TTL, got {after}");
 }
 
+#[test]
+fn test_first_write_lifts_ttl_above_network_minimum() {
+    let f = Fixture::new();
+    // Testnet and Mainnet give a new persistent entry 120,960 ledgers (~7 days).
+    f.env.ledger().with_mut(|l| {
+        l.min_persistent_entry_ttl = 120_960;
+        l.max_entry_ttl = 3_110_400;
+    });
+    let worker = Address::generate(&f.env);
+    f.register_session(&worker, INVOICE_AMOUNT, BUDGET, START_SEQUENCE + 10_000)
+        .unwrap();
+    f.approve_invoice(
+        &f.merchant,
+        1,
+        INVOICE_AMOUNT,
+        DEADLINE,
+        core::slice::from_ref(&worker),
+    )
+    .unwrap();
+
+    f.env.as_contract(&f.vault, || {
+        let storage = f.env.storage();
+        let invoice = DataKey::Invoice(f.merchant.clone(), 1);
+        assert_eq!(storage.persistent().get_ttl(&invoice), 518_400);
+        assert_eq!(
+            storage
+                .persistent()
+                .get_ttl(&DataKey::Session(worker.clone())),
+            518_400
+        );
+        assert_eq!(storage.instance().get_ttl(), 518_400);
+    });
+}
+
+#[test]
+fn settlement_never_charges_an_agent_for_code_rent() {
+    use soroban_sdk::testutils::Deployer as _;
+    let f = Fixture::new();
+    f.env.ledger().with_mut(|l| l.max_entry_ttl = 3_110_400);
+    let worker = Address::generate(&f.env);
+    f.register_session(&worker, INVOICE_AMOUNT, BUDGET, START_SEQUENCE + 100_000)
+        .unwrap();
+    f.approve_invoice(
+        &f.merchant,
+        1,
+        INVOICE_AMOUNT,
+        DEADLINE,
+        core::slice::from_ref(&worker),
+    )
+    .unwrap();
+
+    let ttl = || {
+        (
+            f.env.deployer().get_contract_instance_ttl(&f.vault),
+            f.env.deployer().get_contract_code_ttl(&f.vault),
+        )
+    };
+    f.env
+        .ledger()
+        .set_sequence_number(START_SEQUENCE + 2 * 17_280);
+    let (_, code_before) = ttl();
+    f.settle(&worker, 1, INVOICE_AMOUNT).unwrap();
+    let (instance, code) = ttl();
+    assert_eq!(instance, 518_400);
+    assert_eq!(code, code_before);
+}
+
+// =====================================================================
+// Merchants with and without a receipt book.
+// =====================================================================
+
+mod plain_merchant {
+    use soroban_sdk::{contract, contractimpl};
+
+    #[contract]
+    pub struct PlainMerchant;
+
+    #[contractimpl]
+    impl PlainMerchant {
+        pub fn ping() {}
+    }
+}
+
+fn settle_to(f: &Fixture, merchant: &Address, invoice_id: u64) -> TryOut<Settlement> {
+    let worker = Address::generate(&f.env);
+    let tokens = vec_of(&f.env, core::slice::from_ref(&f.token));
+    let destinations = vec_of(&f.env, core::slice::from_ref(merchant));
+    let agents = vec_of(&f.env, core::slice::from_ref(&worker));
+    f.env.mock_all_auths();
+    f.client().register_session(
+        &worker,
+        &INVOICE_AMOUNT,
+        &BUDGET,
+        &tokens,
+        &destinations,
+        &(START_SEQUENCE + 10_000),
+    );
+    f.client().approve_invoice(
+        merchant,
+        &invoice_id,
+        &f.token,
+        &INVOICE_AMOUNT,
+        &DEADLINE,
+        &agents,
+    );
+    let destination = MuxedAddress::new(merchant.clone(), invoice_id);
+    f.client()
+        .try_settle_invoice(&worker, &destination, &invoice_id, &INVOICE_AMOUNT)
+}
+
+#[test]
+fn settlement_pays_a_contract_without_a_receipt_book_once() {
+    let f = Fixture::new();
+    let merchant = f.env.register(plain_merchant::PlainMerchant, ());
+
+    let settlement = unwrap_call(settle_to(&f, &merchant, 7), "settle").unwrap();
+    assert!(!settlement.receipt_recorded);
+    assert_eq!(f.sac().balance(&merchant), INVOICE_AMOUNT);
+    assert!(f.client().is_paid(&merchant, &7u64));
+
+    let worker = f
+        .client()
+        .get_invoice(&merchant, &7u64)
+        .unwrap()
+        .agents
+        .get(0)
+        .unwrap();
+    let destination = MuxedAddress::new(merchant.clone(), 7);
+    assert_eq!(
+        contract_error(f.client().try_settle_invoice(
+            &worker,
+            &destination,
+            &7u64,
+            &INVOICE_AMOUNT
+        )),
+        Some(Error::AlreadyPaid)
+    );
+    assert_eq!(f.sac().balance(&merchant), INVOICE_AMOUNT);
+}
+
+#[test]
+fn settlement_reports_the_merchant_receipt() {
+    let f = Fixture::new();
+    let settlement = unwrap_call(settle_to(&f, &f.merchant, 7), "settle").unwrap();
+    assert!(settlement.receipt_recorded);
+}
+
+#[test]
+fn merchant_refusal_reverts_the_settlement() {
+    let f = Fixture::new();
+    // The receipt for this invoice already exists, so the merchant refuses.
+    f.env.mock_all_auths();
+    f.merchant_client()
+        .record_receipt(&f.vault, &7u64, &f.token, &INVOICE_AMOUNT);
+
+    assert_eq!(
+        contract_error(settle_to(&f, &f.merchant, 7)),
+        Some(Error::MerchantRejectedReceipt)
+    );
+    assert_eq!(f.balances(), (BUDGET, 0));
+    assert!(!f.client().is_paid(&f.merchant, &7u64));
+}
+
 // =====================================================================
 // Invoice identity and term binding.
 // =====================================================================

@@ -27,9 +27,9 @@ use soroban_sdk::{
 mod test;
 
 /// Ledger TTL constants for merchant entries, in ledgers.
-const INSTANCE_TTL_THRESHOLD: u32 = 480;
+const INSTANCE_TTL_THRESHOLD: u32 = INSTANCE_TTL_EXTEND - 17_280;
 const INSTANCE_TTL_EXTEND: u32 = 518_400;
-const PERSISTENT_TTL_THRESHOLD: u32 = 480;
+const PERSISTENT_TTL_THRESHOLD: u32 = PERSISTENT_TTL_EXTEND - 17_280;
 const PERSISTENT_TTL_EXTEND: u32 = 518_400;
 
 #[contracterror]

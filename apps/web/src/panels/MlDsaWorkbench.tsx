@@ -1,5 +1,5 @@
 /**
- * Panel 2 — FIPS 204 workbench.
+ * Panel 3 — FIPS 204 workbench.
  *
  * Runs the same ML-DSA primitives as the vault, in this tab, and reports what
  * the browser actually did: wall-clock milliseconds and real byte lengths. The
@@ -166,7 +166,7 @@ export function MlDsaWorkbench() {
 
   return (
     <Panel
-      index="02"
+      index="03"
       title="FIPS 204 ML-DSA Workbench"
       kicker="Key generation, signing and verification executed in this browser over a domain-separated vault context."
     >

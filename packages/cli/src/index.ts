@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import { parseArgs, UsageError } from "./args.js";
 import {
   approve,
+  deploy,
   dryRun,
   inspect,
   keygen,
@@ -23,6 +24,7 @@ import {
   receipt,
   revokeInvoice,
   session,
+  setBudget,
   settle,
   verifyReceipt,
   type CommandResult,
@@ -38,10 +40,14 @@ Commands:
   inspect         --vault C... [--state FILE | --keystore DIR --network testnet]
   receipt         --merchant C... --vault C... --invoice N [--state FILE | --keystore DIR --network testnet]
   verify-receipt  --file bundle.json
-  approve         --vault C... --keystore DIR --merchant C... --invoice N --token C... --amount STROOPS --deadline UNIX --agents G...,G...
-  session         register|freeze|revoke|show --vault C... --keystore DIR --delegate G... [...]
-  settle          --vault C... --keystore DIR --merchant C... --invoice N --amount STROOPS [--dry-run-only]
+  approve         --vault C... --keystore DIR --merchant C...|G... --invoice N --token C... --amount STROOPS --deadline UNIX --agents G...,G...
+  session         register|freeze|unfreeze|revoke|show --vault C... --keystore DIR --delegate G...
+                  register also takes --per-tx-cap N --epoch-limit N --tokens C... --destinations C...|G... [--expiry-ledger N]
+  settle          --vault C... --keystore DIR --merchant C...|G...|W...|M... --invoice N --amount STROOPS [--dry-run-only]
   revoke-invoice  --vault C... --keystore DIR --merchant C... --invoice N
+  set-budget      --vault C... --keystore DIR --budget STROOPS
+  deploy          --keystore DIR [--budget STROOPS] [--high-value STROOPS] [--token C...] [--fund]
+                  --fund (testnet): Friendbot funds the owner and agent, and the budget moves into the vault
 
 Flags: --json, --network testnet|futurenet|mainnet|local, --rpc URL
 `;
@@ -74,6 +80,10 @@ export async function dispatch(argv: string[]): Promise<CommandResult> {
       return session(parsed);
     case "revoke-invoice":
       return revokeInvoice(parsed);
+    case "set-budget":
+      return setBudget(parsed);
+    case "deploy":
+      return deploy(parsed);
     default:
       throw new UsageError(`unknown command: ${parsed.command}`);
   }

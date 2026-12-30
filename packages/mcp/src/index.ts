@@ -6,7 +6,7 @@
  * without arguments:
  *
  *   AEGISPQ_NETWORK       testnet | futurenet | mainnet | local (default testnet)
- *   AEGISPQ_RPC_URL       override the network's RPC endpoint
+ *   STELLAR_RPC_URL       override the network's RPC endpoint
  *   AEGISPQ_STATE         offline state file (enables dry runs without RPC)
  *   AEGISPQ_KEYSTORE      directory holding worker.json (never root.json)
  *   AEGISPQ_MAX_PER_TX    hard ceiling in stroops for submit_payment
@@ -21,7 +21,7 @@ function contextFromEnv(): ToolContext {
   const max = process.env.AEGISPQ_MAX_PER_TX;
   return {
     network: process.env.AEGISPQ_NETWORK ?? "testnet",
-    rpcUrl: process.env.AEGISPQ_RPC_URL,
+    rpcUrl: process.env.STELLAR_RPC_URL ?? process.env.AEGISPQ_RPC_URL,
     state: process.env.AEGISPQ_STATE,
     keystore: process.env.AEGISPQ_KEYSTORE,
     maxPerTx: max === undefined ? undefined : BigInt(max),

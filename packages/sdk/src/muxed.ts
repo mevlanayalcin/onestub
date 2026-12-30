@@ -10,6 +10,8 @@
 import {
   Address,
   StrKey,
+  encodeMuxedAccountToAddress,
+  encodeMuxedAccount,
   encodeMuxedContractAddress,
 } from "@stellar/stellar-sdk";
 
@@ -40,6 +42,35 @@ export function decodeMuxedContract(address: string): DecodedMuxedContract {
   let id = 0n;
   for (const byte of raw.slice(32, 40)) id = (id << 8n) | BigInt(byte);
   return { contract, id };
+}
+
+/**
+ * The muxed destination `settle_invoice` expects for one invoice: a merchant
+ * contract (`C...`) becomes `W...`, a plain account (`G...`) becomes `M...`. An
+ * address that already carries an id must carry this invoice's id.
+ */
+export function invoiceDestination(merchant: string, invoiceId: bigint): string {
+  if (StrKey.isValidContract(merchant)) return encodeMuxedContract(merchant, invoiceId);
+  if (StrKey.isValidEd25519PublicKey(merchant)) {
+    return encodeMuxedAccountToAddress(encodeMuxedAccount(merchant, invoiceId.toString()));
+  }
+  const { id } = decodeInvoiceDestination(merchant);
+  if (id !== invoiceId) {
+    throw new Error(`muxed destination encodes invoice ${id}, request used ${invoiceId}`);
+  }
+  return merchant;
+}
+
+/** Split a `W...` or `M...` destination into its base address and invoice id. */
+export function decodeInvoiceDestination(destination: string): { address: string; id: bigint } {
+  if (StrKey.isValidMed25519PublicKey(destination)) {
+    const raw = StrKey.decodeMed25519PublicKey(destination);
+    let id = 0n;
+    for (const byte of raw.slice(32, 40)) id = (id << 8n) | BigInt(byte);
+    return { address: StrKey.encodeEd25519PublicKey(raw.slice(0, 32)), id };
+  }
+  const { contract, id } = decodeMuxedContract(destination);
+  return { address: contract, id };
 }
 
 /**

@@ -238,11 +238,14 @@ const outPath = resolve(outIndex >= 0 ? process.argv[outIndex + 1] : "benches/re
 mkdirSync(dirname(outPath), { recursive: true });
 writeFileSync(outPath, `${JSON.stringify(document, null, 2)}\n`);
 
-// The static app reads the same measurements from its public directory. It is
-// a copy of this document, not a second measurement.
-const webPath = resolve("apps/web/public/data/local-benchmark.json");
-mkdirSync(dirname(webPath), { recursive: true });
-writeFileSync(webPath, `${JSON.stringify(document, null, 2)}\n`);
+// The static app reads the committed measurements from its public directory. It
+// is a copy of evidence/local/bench.json, so a scratch run leaves it alone.
+if (outPath === resolve("evidence/local/bench.json")) {
+  writeFileSync(
+    resolve("apps/web/public/data/local-benchmark.json"),
+    `${JSON.stringify(document, null, 2)}\n`,
+  );
+}
 
 const header = ["variant", "pk B", "sig B", "entry B", "keygen ms", "sign ms", "verify ms"];
 const table = rows.map((row) => [

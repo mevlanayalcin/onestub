@@ -1,5 +1,5 @@
 /**
- * Panel 3 — one invoice, two workers, one debit.
+ * Panel 4 — one invoice, two workers, one debit.
  *
  * Every verdict below comes from `evaluateSettlement` in the SDK, which mirrors
  * the vault's check order. The panel does not decide anything itself: it builds
@@ -37,7 +37,11 @@ const HIGH_VALUE_THRESHOLD = 5_000n * STROOPS_PER_UNIT;
 
 const EPOCH_WINDOW = 86_400n;
 
-const CHECK_ORDER = [
+export const CHECK_ORDER = [
+  "SessionNotFound",
+  "SessionRevoked",
+  "SessionFrozen",
+  "SessionExpired",
   "InvoiceNotFound",
   "AlreadyPaid",
   "InvoiceRevoked",
@@ -45,9 +49,6 @@ const CHECK_ORDER = [
   "NonPositiveAmount",
   "AmountMismatch",
   "WrongAsset",
-  "SessionRevoked",
-  "SessionFrozen",
-  "SessionExpired",
   "AgentNotAuthorizedForInvoice",
   "TokenNotAllowed",
   "DestinationNotAllowed",
@@ -263,9 +264,9 @@ export function FailoverSimulator() {
 
   return (
     <Panel
-      index="03"
+      index="04"
       title="One Invoice, Two Workers, One Debit"
-      kicker="Deterministic policy evaluation for the same invoice from two different delegates. The verdict is the contract's own error discriminant."
+      kicker="Simulated in this tab. Deterministic policy evaluation for the same invoice from two different delegates. The verdict is the contract's own error discriminant."
     >
       <div className="controls controls--dense">
         <Field label="Invoice status">

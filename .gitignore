@@ -8,3 +8,5 @@ dist/
 .evidence/
 packages/*/dist/
 apps/web/dist/
+# proptest case order is random, so these snapshots change on every run
+contracts/*/test_snapshots/test/proptest_*

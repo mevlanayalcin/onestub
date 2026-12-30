@@ -20,7 +20,13 @@ import {
   decodeVaultState,
   encodeMuxedContract,
   decodeMuxedContract,
+  decodeInvoiceDestination,
+  deployVault,
   evaluateSettlement,
+  fundVault,
+  fundWithFriendbot,
+  i128Arg,
+  invoiceDestination,
   settlementReceipt,
   signAccountAuthorization,
   signRootAuthorization,
@@ -35,13 +41,16 @@ import {
   revokeSessionCall,
   settleCall,
   VaultError,
+  type ContractCall,
   type SettlementReceipt,
+  type SubmissionResult,
 } from "@aegispq/sdk";
 import {
   addressList,
   integer,
   optional,
   required,
+  UsageError,
   type ParsedArgs,
 } from "./args.js";
 import {
@@ -53,6 +62,9 @@ import {
 } from "./keystore.js";
 import { networkConfig, SorobanClient } from "@aegispq/sdk";
 import { parseState, settlementContext } from "@aegispq/sdk";
+
+/** Default session length: about 7 days of 5 second ledgers. */
+const SESSION_LEDGERS = 120_960;
 
 export interface CommandResult {
   exitCode: number;
@@ -243,19 +255,87 @@ export async function receipt(args: ParsedArgs): Promise<CommandResult> {
   );
 }
 
+function resolveMerchant(merchant: string, invoiceId: bigint): { merchant: string; destination: string } {
+  try {
+    const destination = invoiceDestination(merchant, invoiceId);
+    const base =
+      merchant.startsWith("W") || merchant.startsWith("M")
+        ? decodeInvoiceDestination(merchant).address
+        : merchant;
+    return { merchant: base, destination };
+  } catch (error) {
+    throw new UsageError(error instanceof Error ? error.message : String(error));
+  }
+}
+
+function isAlreadyPaidError(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return message.includes("Error(Contract, #22)");
+}
+
+async function readMerchantReceipt(
+  client: SorobanClient,
+  merchant: string,
+  vault: string,
+  invoiceId: bigint,
+): Promise<unknown | null> {
+  if (merchant.startsWith("G")) return null;
+  try {
+    const value = await client.read(merchantReceiptCall({ merchant, vault, invoiceId }));
+    const native = scValToNative(value);
+    if (native === null || native === undefined) return null;
+    const decoded = decodeReceipt(value);
+    return {
+      invoiceId: decoded.invoiceId.toString(),
+      token: decoded.token,
+      amount: decoded.amount.toString(),
+      firstSeenAt: decoded.firstSeenAt.toString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+async function readIsPaid(
+  client: SorobanClient,
+  merchant: string,
+  vault: string,
+  invoiceId: bigint,
+): Promise<boolean> {
+  try {
+    return scValToNative(await client.read(isPaidCall({ vault, merchant, invoiceId }))) === true;
+  } catch {
+    return false;
+  }
+}
+
+async function alreadySettled(
+  client: SorobanClient,
+  vault: string,
+  merchant: string,
+  invoiceId: bigint,
+): Promise<CommandResult> {
+  const receipt = await readMerchantReceipt(client, merchant, vault, invoiceId);
+  return ok(
+    { alreadySettled: true, vault, merchant, invoiceId: invoiceId.toString(), receipt },
+    `invoice ${invoiceId} is already settled; it was not paid again`,
+  );
+}
+
 export async function settle(args: ParsedArgs): Promise<CommandResult> {
   const vault = required(args, "vault");
   const keystore = required(args, "keystore");
-  const merchant = required(args, "merchant");
+  const requestedMerchant = required(args, "merchant");
   const invoiceId = integer(args, "invoice");
   const amount = integer(args, "amount");
   const worker = loadWorker(keystore);
+  const { merchant, destination } = resolveMerchant(requestedMerchant, invoiceId);
 
-  const call = settleCall({ vault, worker: worker.publicKey(), merchant, invoiceId, amount });
+  const call = settleCall({ vault, worker: worker.publicKey(), merchant: destination, invoiceId, amount });
 
   if (args.booleans.has("dry-run-only")) {
     return ok(
-      { call: call.fn, args: call.args.length, worker: worker.publicKey() },
+      { call: call.fn, args: call.args.length, worker: worker.publicKey(), destination },
       `built ${call.fn} for invoice ${invoiceId}; not submitted (--dry-run-only)`,
     );
   }
@@ -268,8 +348,20 @@ export async function settle(args: ParsedArgs): Promise<CommandResult> {
     networkPassphrase: client.config.passphrase,
     expirationLedger: expirationFor(ledger),
   });
-  const result = await client.submit(call, [auth]);
+  let result: SubmissionResult;
+  try {
+    result = await client.submit(call, [auth]);
+  } catch (error) {
+    if (isAlreadyPaidError(error)) return alreadySettled(client, vault, merchant, invoiceId);
+    throw error;
+  }
   if (result.status !== "SUCCESS") {
+    if (
+      isAlreadyPaidError(result.error) ||
+      (await readIsPaid(client, merchant, vault, invoiceId))
+    ) {
+      return alreadySettled(client, vault, merchant, invoiceId);
+    }
     return denied(result, `settlement failed: ${result.error ?? result.status}`);
   }
   if (!result.returnValue) {
@@ -301,8 +393,6 @@ export async function approve(args: ParsedArgs): Promise<CommandResult> {
   const deadline = integer(args, "deadline");
   const agents = addressList(args, "agents");
 
-  const root = loadRoot(keystore);
-  const cosigner = loadCosigner(keystore);
   const call = approveCall({
     vault,
     merchant,
@@ -312,7 +402,23 @@ export async function approve(args: ParsedArgs): Promise<CommandResult> {
     deadline,
     agents,
   });
+  const { result } = await submitRootCall(args, keystore, call);
+  if (result.status !== "SUCCESS") {
+    return denied(result, `approval failed: ${result.error ?? result.status}`);
+  }
+  return ok(
+    result,
+    `approved invoice ${invoiceId} for ${amount} stroops in ${result.hash}`,
+  );
+}
 
+async function submitRootCall(
+  args: ParsedArgs,
+  keystore: string,
+  call: ContractCall,
+): Promise<{ client: SorobanClient; result: SubmissionResult }> {
+  const root = loadRoot(keystore);
+  const cosigner = loadCosigner(keystore);
   const client = clientFor(args, cosigner);
   const ledger = await client.latestLedger();
   const auth = await signRootAuthorization({
@@ -324,24 +430,16 @@ export async function approve(args: ParsedArgs): Promise<CommandResult> {
     expirationLedger: expirationFor(ledger),
   });
   const result = await client.submit(call, [auth]);
-  if (result.status !== "SUCCESS") {
-    return denied(result, `approval failed: ${result.error ?? result.status}`);
-  }
-  return ok(
-    result,
-    `approved invoice ${invoiceId} for ${amount} stroops in ${result.hash}`,
-  );
+  return { client, result };
 }
 
 export async function session(args: ParsedArgs): Promise<CommandResult> {
   const vault = required(args, "vault");
   const keystore = required(args, "keystore");
   const delegate = required(args, "delegate");
-  const root = loadRoot(keystore);
-  const cosigner = loadCosigner(keystore);
-  const client = clientFor(args, cosigner);
 
   if (args.action === "show") {
+    const client = clientFor(args, loadCosigner(keystore));
     const value = await client.read(getSessionCall({ vault, delegate }));
     const native = scValToNative(value);
     if (native === null || native === undefined) {
@@ -376,26 +474,21 @@ export async function session(args: ParsedArgs): Promise<CommandResult> {
       epochLimit: integer(args, "epoch-limit"),
       allowedTokens: addressList(args, "tokens"),
       allowedDestinations: addressList(args, "destinations"),
-      expiryLedger: Number(integer(args, "expiry-ledger")),
+      expiryLedger: optional(args, "expiry-ledger")
+        ? Number(integer(args, "expiry-ledger"))
+        : (await clientFor(args, loadCosigner(keystore)).latestLedger()) + SESSION_LEDGERS,
     });
   } else if (args.action === "freeze") {
     call = freezeSessionCall({ vault, delegate, frozen: true });
+  } else if (args.action === "unfreeze") {
+    call = freezeSessionCall({ vault, delegate, frozen: false });
   } else if (args.action === "revoke") {
     call = revokeSessionCall({ vault, delegate });
   } else {
     throw new Error(`unknown session action: ${args.action}`);
   }
 
-  const ledger = await client.latestLedger();
-  const auth = await signRootAuthorization({
-    call,
-    level: root.level,
-    mlDsaSecretKey: root.secretKey,
-    ed25519SecretKey: cosigner.rawSecretKey(),
-    networkPassphrase: client.config.passphrase,
-    expirationLedger: expirationFor(ledger),
-  });
-  const result = await client.submit(call, [auth]);
+  const { result } = await submitRootCall(args, keystore, call);
   if (result.status !== "SUCCESS") {
     return denied(result, `session ${args.action} failed: ${result.error ?? result.status}`);
   }
@@ -407,24 +500,67 @@ export async function revokeInvoice(args: ParsedArgs): Promise<CommandResult> {
   const keystore = required(args, "keystore");
   const merchant = required(args, "merchant");
   const invoiceId = integer(args, "invoice");
-  const root = loadRoot(keystore);
-  const cosigner = loadCosigner(keystore);
-  const client = clientFor(args, cosigner);
   const call = revokeInvoiceCall({ vault, merchant, invoiceId });
-  const ledger = await client.latestLedger();
-  const auth = await signRootAuthorization({
-    call,
-    level: root.level,
-    mlDsaSecretKey: root.secretKey,
-    ed25519SecretKey: cosigner.rawSecretKey(),
-    networkPassphrase: client.config.passphrase,
-    expirationLedger: expirationFor(ledger),
-  });
-  const result = await client.submit(call, [auth]);
+  const { result } = await submitRootCall(args, keystore, call);
   if (result.status !== "SUCCESS") {
     return denied(result, `revoke failed: ${result.error ?? result.status}`);
   }
   return ok(result, `revoked invoice ${invoiceId} in ${result.hash}`);
+}
+
+export async function setBudget(args: ParsedArgs): Promise<CommandResult> {
+  const vault = required(args, "vault");
+  const keystore = required(args, "keystore");
+  const budget = integer(args, "budget");
+  const call: ContractCall = { vault, fn: "set_budget", args: [i128Arg(budget)] };
+  const { result } = await submitRootCall(args, keystore, call);
+  if (result.status !== "SUCCESS") {
+    return denied(result, `set-budget failed: ${result.error ?? result.status}`);
+  }
+  return ok(result, `set budget to ${budget} stroops in ${result.hash}`);
+}
+
+function optionalInteger(args: ParsedArgs, name: string, fallback: bigint): bigint {
+  const raw = optional(args, name);
+  if (raw === undefined) return fallback;
+  if (!/^\d+$/.test(raw)) {
+    throw new UsageError(`--${name} must be a non-negative integer, got ${raw}`);
+  }
+  return BigInt(raw);
+}
+
+export async function deploy(args: ParsedArgs): Promise<CommandResult> {
+  const keystore = required(args, "keystore");
+  const network = optional(args, "network") ?? "testnet";
+  const fund = args.booleans.has("fund");
+  if (fund && network !== "testnet") {
+    throw new UsageError("--fund is only supported on testnet");
+  }
+  const root = loadRoot(keystore);
+  const cosigner = loadCosigner(keystore);
+  const config = networkConfig(network, optional(args, "rpc"));
+  const budget = optionalInteger(args, "budget", 50_000_000n);
+  if (fund) {
+    await fundWithFriendbot(cosigner.publicKey());
+    await fundWithFriendbot(loadWorker(keystore).publicKey());
+  }
+  const result = await deployVault({
+    config,
+    source: cosigner,
+    level: root.level,
+    mlDsaPublicKey: root.publicKey,
+    cosignerPublicKey: cosigner.publicKey(),
+    token: optional(args, "token"),
+    budget,
+    highValueThreshold: optionalInteger(args, "high-value", 20_000_000n),
+  });
+  if (fund && !optional(args, "token")) {
+    await fundVault({ config, source: cosigner, vault: result.vault, token: result.token, amount: budget });
+  }
+  return ok(
+    result,
+    `deployed vault ${result.vault} in ${result.txHash} (ledger ${result.ledger})`,
+  );
 }
 
 export function verifyReceipt(args: ParsedArgs): CommandResult {

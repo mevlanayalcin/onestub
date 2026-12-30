@@ -19,6 +19,8 @@
  *  11. Fleet executable-reference TTL extension and vault v2 opt-out
  *      detach to a pinned WASM hash
  *  12. Protocol 30 host cost simulations and client sign/verify timings
+ *  13. Timelocked fleet upgrade, then on the upgraded vault: a settlement to a
+ *      plain account and a two-worker race whose loser fails on the ledger
  *
  * Evidence written by this script:
  *   evidence/testnet/proof.json
@@ -87,6 +89,7 @@ import {
   fromHex,
   getSessionCall,
   i128Arg,
+  invoiceDestination,
   invokeOperation,
   keygen,
   merchantBalanceCall,
@@ -96,6 +99,7 @@ import {
   networkConfig,
   networkId,
   proposeUpgradeMessage,
+  raceSettlement,
   readCall,
   registerExecutableMessage,
   registerSessionCall,
@@ -118,7 +122,7 @@ const NETWORK_PASSPHRASE = Networks.TESTNET;
 let server;
 const transactions = [];
 
-const BASE_FEE = "10000";
+const BASE_FEE = "100000";
 const INSTALL_WASM_DIR = "target/wasm32v1-none/release";
 const TAG = "aegis-vault-v1";
 const BENCH_ITERATIONS = 10;
@@ -2167,6 +2171,119 @@ async function main() {
   assertString(vault2ModeAfterUpgrade.wasmHash, vaultWasmHash, "vault2 stays pinned to original v1 hash");
   console.log("PASS CAP-85 timelocked propose_upgrade -> execute_upgrade verified live on Testnet");
 
+  // Post-upgrade, on the upgraded vault1: pay a plain G... account, then let two
+  // fresh workers submit invoice 5 together so the refusal is itself a ledger
+  // transaction, not only an RPC simulation.
+  const workerC = Keypair.random();
+  const workerD = Keypair.random();
+  await fundWithFriendbot(workerC, "worker C");
+  await sleep(1000);
+  await fundWithFriendbot(workerD, "worker D");
+  const supplier = Keypair.random();
+  await fundWithFriendbot(supplier, "plain account supplier");
+
+  const raceExpiry = (await sdkClient.latestLedger()) + 100_000;
+  for (const [name, keypair] of [["C", workerC], ["D", workerD]]) {
+    await submitRootCall({
+      call: registerSessionCall({
+        vault: vault1Id,
+        delegate: keypair.publicKey(),
+        perTxCap: 15_000_000n,
+        epochLimit: 30_000_000n,
+        allowedTokens: [xlmSac],
+        allowedDestinations: [merchantId, supplier.publicKey()],
+        expiryLedger: raceExpiry,
+      }),
+      level: "Dsa65",
+      rootKey: root65Key,
+      label: `register session for worker ${name}`,
+    });
+  }
+
+  const supplierAmount = 2_000_000n;
+  await submitRootCall({
+    call: approveCall({
+      vault: vault1Id,
+      merchant: supplier.publicKey(),
+      invoiceId: 4n,
+      token: xlmSac,
+      amount: supplierAmount,
+      deadline,
+      agents: [workerC.publicKey()],
+    }),
+    level: "Dsa65",
+    rootKey: root65Key,
+    label: "approve invoice 4 for a plain account supplier",
+  });
+  const supplierDestination = invoiceDestination(supplier.publicKey(), 4n);
+  const supplierResult = await submitAccountCall({
+    call: settleCall({
+      vault: vault1Id,
+      worker: workerC.publicKey(),
+      merchant: supplierDestination,
+      invoiceId: 4n,
+      amount: supplierAmount,
+    }),
+    keypair: workerC,
+    label: "worker C settles invoice 4 to a plain account (M...)",
+  });
+  const supplierSettlement = decodeSettlement(supplierResult.returnValue);
+  assertString(supplierSettlement.destination, supplierDestination, "plain account destination");
+  assert(supplierSettlement.receiptRecorded === false, "plain account settlement has no receipt book");
+
+  const raceAmount = 5_000_000n;
+  await submitRootCall({
+    call: approveCall({
+      vault: vault1Id,
+      merchant: merchantId,
+      invoiceId: 5n,
+      token: xlmSac,
+      amount: raceAmount,
+      deadline,
+      agents: [workerC.publicKey(), workerD.publicKey()],
+    }),
+    level: "Dsa65",
+    rootKey: root65Key,
+    label: "approve invoice 5 for the on-ledger race",
+  });
+  const race = await raceSettlement({
+    config: networkConfig("testnet", rpcUrl),
+    vault: vault1Id,
+    merchant: merchantId,
+    invoiceId: 5n,
+    amount: raceAmount,
+    workers: { A: workerC, B: workerD },
+  });
+  const raceNames = { A: "worker C", B: "worker D" };
+  assert(
+    race.loser.contractError === 22,
+    `race loser must fail with AlreadyPaid (#22), got ${race.loser.contractError}`,
+  );
+  recordTransaction(
+    {
+      hash: race.winner.txHash,
+      ledger: race.winner.ledger,
+      status: "SUCCESS",
+      feeCharged: race.winner.feeStroops,
+    },
+    {
+      label: `${raceNames[race.winner.worker]} wins the race for invoice 5`,
+      contract: vault1Id,
+      fn: "settle_invoice",
+    },
+  );
+  console.log(
+    `PASS ${raceNames[race.loser.worker]} refused on the ledger: ${race.loser.txHash} (ledger ${race.loser.ledger}, #22 AlreadyPaid)`,
+  );
+  const stateAfterRace = decodeVaultState(
+    await readContract(readCall({ vault: vault1Id, fn: "get_state" })),
+  );
+  assertBigInt(
+    stateAfterRace.spent,
+    10_000_000n + supplierAmount + raceAmount,
+    "vault1 spent after the race is one debit per invoice",
+  );
+
   for (const row of benchmarkRows) {
     assert(typeof row.label === "string" && row.label.length > 0, "benchmark row label");
     nonNegativeInteger(row.pkBytes, `${row.label} pkBytes`);
@@ -2209,6 +2326,10 @@ async function main() {
       upgradedRefHash === vaultUpgradeWasmHash &&
       vault2ModeAfterUpgrade.variant === "Pinned" &&
       vault2ModeAfterUpgrade.wasmHash === vaultWasmHash,
+    plainAccountPaidWithoutReceiptBook: supplierSettlement.receiptRecorded === false,
+    duplicateRefusedOnLedgerAlreadyPaid22:
+      race.loser.contractError === 22 &&
+      stateAfterRace.spent === 10_000_000n + supplierAmount + raceAmount,
   };
   assert(
     Object.values(invariantsVerified).every(Boolean),
@@ -2350,6 +2471,29 @@ async function main() {
           amount: receipt.amount.toString(),
           firstSeenAt: receipt.firstSeenAt.toString(),
         },
+      },
+      onLedgerRace: {
+        vault: vault1Id,
+        merchant: merchantId,
+        invoiceId: "5",
+        amountStroops: raceAmount.toString(),
+        winner: { ...race.winner, worker: raceNames[race.winner.worker], status: "SUCCESS" },
+        loser: {
+          ...race.loser,
+          worker: raceNames[race.loser.worker],
+          status: "FAILED",
+          expectedErrorName: "AlreadyPaid",
+        },
+        vaultSpentAfter: stateAfterRace.spent.toString(),
+      },
+      plainAccountSettlement: {
+        txHash: supplierResult.hash,
+        ledger: supplierResult.ledger,
+        supplier: supplier.publicKey(),
+        destination: supplierDestination,
+        invoiceId: "4",
+        amountStroops: supplierAmount.toString(),
+        receiptRecorded: supplierSettlement.receiptRecorded,
       },
       muxedDeposit: {
         txHash: depositResult.hash,

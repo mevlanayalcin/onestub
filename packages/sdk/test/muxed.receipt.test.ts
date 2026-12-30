@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   assertOneDebitPerInvoice,
+  decodeInvoiceDestination,
   decodeMuxedContract,
   encodeMuxedContract,
+  invoiceDestination,
   muxedAccountKey,
   sameMuxed,
   settlementReceipt,
@@ -41,6 +43,20 @@ describe("CAP-84 muxed contract addresses", () => {
   });
 });
 
+describe("invoice destinations", () => {
+  const ACCOUNT = "GB7TTOXUFLORTNRRIH5FF665IXTPW2IU5OV5JO2GY7MTLHDP3MD4M4M5";
+
+  it("puts the invoice id inside a contract or account address", () => {
+    for (const [merchant, prefix] of [[CONTRACT, "W"], [ACCOUNT, "M"]] as const) {
+      const destination = invoiceDestination(merchant, 42n);
+      expect(destination.startsWith(prefix)).toBe(true);
+      expect(decodeInvoiceDestination(destination)).toEqual({ address: merchant, id: 42n });
+      expect(invoiceDestination(destination, 42n)).toBe(destination);
+      expect(() => invoiceDestination(destination, 43n)).toThrow(/encodes invoice 42/);
+    }
+  });
+});
+
 describe("machine readable receipts", () => {
   const settlement = {
     merchant: "CBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
@@ -51,6 +67,7 @@ describe("machine readable receipts", () => {
     spentAfter: 20_000_000n,
     budget: 100_000_000n,
     destination: "WAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAADTUC",
+    receiptRecorded: true,
   };
 
   it("records one debit and the remaining budget", () => {

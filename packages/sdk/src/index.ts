@@ -7,6 +7,7 @@
  *  - CAP-84 muxed contract addresses
  *  - policy dry runs and machine readable receipts
  *  - Soroban RPC reads and submissions
+ *  - Testnet deployment and the live two-agent race
  *  - the offline state document shared by the CLI, the MCP server and the web app
  */
 
@@ -21,4 +22,6 @@ export * from "./receipt.js";
 export * from "./tx.js";
 export * from "./fleet.js";
 export * from "./rpc.js";
+export * from "./release.js";
+export * from "./live.js";
 export * from "./state.js";

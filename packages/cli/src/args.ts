@@ -22,6 +22,7 @@ const BOOLEAN_FLAGS = new Set([
   "force",
   "dry-run-only",
   "decode",
+  "fund",
 ]);
 
 export function parseArgs(argv: string[]): ParsedArgs {
@@ -35,7 +36,7 @@ export function parseArgs(argv: string[]): ParsedArgs {
   if (command === "session") {
     action = rest[0];
     if (!action || action.startsWith("-")) {
-      throw new UsageError("session needs an action: register, freeze, revoke, show");
+      throw new UsageError("session needs an action: register, freeze, unfreeze, revoke, show");
     }
     index = 1;
   }

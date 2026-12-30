@@ -48,15 +48,20 @@ echo "rust: $(rustc --version 2>/dev/null || echo missing)"
 echo "node: $(node --version 2>/dev/null || echo missing)"
 echo
 
+[ -d node_modules ] || npm ci --no-audit --no-fund
+if [ "${AEGISPQ_OFFLINE:-0}" != "1" ]; then
+  cargo fetch --locked
+fi
+
 run_cargo_tests() {
   cargo test --workspace --offline
 }
 if run_cargo_tests >"$LOG_DIR/cargo-test" 2>&1; then
-  rust_total=$(node -e 'const fs=require("fs");const s=fs.readFileSync(process.argv[1],"utf8");let sum=0;for(const m of s.matchAll(/test result: ok\. (\d+) passed; 0 failed;/g))sum+=Number(m[1]);if(sum<44||/test result: FAILED/.test(s))process.exit(1);console.log(sum);' "$LOG_DIR/cargo-test" 2>/dev/null)
+  rust_total=$(node -e 'const fs=require("fs");const s=fs.readFileSync(process.argv[1],"utf8");let sum=0;for(const m of s.matchAll(/test result: ok\. (\d+) passed; 0 failed;/g))sum+=Number(m[1]);if(sum<48||/test result: FAILED/.test(s))process.exit(1);console.log(sum);' "$LOG_DIR/cargo-test" 2>/dev/null)
   if [ -n "${rust_total:-}" ]; then
     record "contract tests ($rust_total passed)" "PASS" "cargo test --workspace --offline"
   else
-    record "contract tests (expected >=44 passed)" "FAIL" "count mismatch"
+    record "contract tests (expected >=48 passed)" "FAIL" "count mismatch"
     tail -30 "$LOG_DIR/cargo-test" >&2
   fi
 else
@@ -78,6 +83,7 @@ if command -v stellar >/dev/null 2>&1; then
   run "stellar contract build: vault" wasm-vault stellar contract build --manifest-path contracts/aegis-vault/Cargo.toml
   run "stellar contract build: merchant" wasm-merchant stellar contract build --manifest-path contracts/aegis-merchant/Cargo.toml
   run "stellar contract build: fleet" wasm-fleet stellar contract build --manifest-path contracts/aegis-fleet/Cargo.toml
+  run "embedded wasm matches the build" wasm-embed node scripts/embed-wasm.mjs --check
 else
   skip "stellar contract build" "stellar CLI not on PATH"
 fi

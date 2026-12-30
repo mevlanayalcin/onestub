@@ -1,5 +1,5 @@
 /**
- * Panel 4 — CAP-84 muxed contract addresses.
+ * Panel 5 — CAP-84 muxed contract addresses.
  *
  * The multiplexed id is part of the address, not metadata attached to it. This
  * panel encodes and decodes real `W...` strings, and shows the comparison the
@@ -73,7 +73,7 @@ export function MuxedRouter() {
 
   return (
     <Panel
-      index="04"
+      index="05"
       title="CAP-84 Muxed Address Router"
       kicker="A W... address carries the invoice id inside itself, so the destination of a deposit is the pair (vault, id)."
     >

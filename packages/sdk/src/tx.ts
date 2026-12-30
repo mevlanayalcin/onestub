@@ -228,9 +228,7 @@ export async function signRootAuthorization(params: {
     networkId: networkId(params.networkPassphrase),
     contractAddress: params.call.vault,
   });
-  const keypair = Keypair.fromRawEd25519Seed(
-    Buffer.from(params.ed25519SecretKey),
-  );
+  const keypair = Keypair.fromRawEd25519Seed(params.ed25519SecretKey);
 
   return authorizeEntry(
     entry,
@@ -245,7 +243,7 @@ export async function signRootAuthorization(params: {
         params.mlDsaSecretKey,
         context,
       );
-      const classicalSignature = new Uint8Array(keypair.sign(Buffer.from(message)));
+      const classicalSignature = keypair.sign(message);
       return {
         signatureScVal: vaultAuthProof({
           level: params.level,
@@ -286,11 +284,9 @@ export function signFleetProof(params: {
     params.mlDsaSecretKey,
     context,
   );
-  const keypair = Keypair.fromRawEd25519Seed(
-    Buffer.from(params.ed25519SecretKey),
-  );
+  const keypair = Keypair.fromRawEd25519Seed(params.ed25519SecretKey);
   const classicalSignature = new Uint8Array(
-    keypair.sign(Buffer.from(params.message)),
+    keypair.sign(params.message),
   );
   return rootProof({
     level: params.level,

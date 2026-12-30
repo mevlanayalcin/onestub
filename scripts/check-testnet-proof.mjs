@@ -16,6 +16,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const EXPECTED_TXS = 30;
 const DEFAULT_RPC_URL = process.env.STELLAR_RPC_URL || "https://soroban-testnet.stellar.org";
 const DEFAULT_HORIZON_URL =
   process.env.STELLAR_HORIZON_URL || "https://horizon-testnet.stellar.org";
@@ -71,8 +72,8 @@ export function verifyOfflineIntegrity() {
   }
 
   assert(
-    Array.isArray(proof.transactions) && proof.transactions.length === 24,
-    `expected 24 transactions, got ${proof.transactions?.length}`,
+    Array.isArray(proof.transactions) && proof.transactions.length === EXPECTED_TXS,
+    `expected ${EXPECTED_TXS} transactions, got ${proof.transactions?.length}`,
   );
   for (const tx of proof.transactions) {
     assert(
@@ -160,6 +161,21 @@ export function verifyOfflineIntegrity() {
     "invariantsVerified assertions failed",
   );
 
+  const race = proof.evidence?.onLedgerRace;
+  assert(
+    race?.winner?.status === "SUCCESS" &&
+      race?.loser?.status === "FAILED" &&
+      race.loser.contractError === 22 &&
+      /^[0-9a-f]{64}$/.test(race.loser.txHash) &&
+      race.loser.txHash !== race.winner.txHash &&
+      Number.isInteger(race.loser.ledger),
+    "evidence.onLedgerRace incomplete or inconsistent",
+  );
+  assert(
+    proof.transactions.some((t) => t.hash === race.winner.txHash && t.ledger === race.winner.ledger),
+    "onLedgerRace.winner is absent from proof.transactions",
+  );
+
   const upgrade = proof.evidence?.fleet?.upgrade;
   assert(
     upgrade &&
@@ -182,6 +198,7 @@ export function verifyOfflineIntegrity() {
     workerALedger: vs.workerALedger,
     vault: vs.vault,
     workerAFeeStroops: vs.workerAFeeStroops ? String(vs.workerAFeeStroops) : null,
+    raceLoser: race.loser,
   };
 }
 
@@ -381,6 +398,27 @@ async function checkSingleTxOnline({ hash, expectedLedger, deepCheckVault, expec
   };
 }
 
+/** The race loser must be in the ledger as a failed settle_invoice on this vault. */
+async function checkRefusedTx({ txHash, ledger }, vault) {
+  try {
+    const res = await fetchWithTimeout(`${DEFAULT_HORIZON_URL}/transactions/${txHash}`);
+    if (!res.ok) return { state: "skip", reason: `Horizon HTTP ${res.status} for refused TX ${txHash}` };
+    const tx = await res.json();
+    if (tx.successful !== false || Number(tx.ledger) !== ledger) {
+      return {
+        state: "fail",
+        reason: `refused TX ${txHash}: expected a failed transaction in ledger ${ledger}, chain has successful=${tx.successful} ledger=${tx.ledger}`,
+      };
+    }
+    if (!(await verifyEnvelopeInvokesVault(tx.envelope_xdr, vault))) {
+      return { state: "fail", reason: `refused TX ${txHash} does not invoke settle_invoice on ${vault}` };
+    }
+    return { state: "pass", via: "horizon" };
+  } catch (err) {
+    return { state: "skip", reason: `Horizon unreachable (${err instanceof Error ? err.message : String(err)})` };
+  }
+}
+
 export async function verifyLiveChain() {
   if (process.env.AEGISPQ_OFFLINE === "1") {
     return { status: "skipped", reason: "offline mode (AEGISPQ_OFFLINE=1)" };
@@ -405,6 +443,9 @@ export async function verifyLiveChain() {
     ),
   );
 
+  const horizonCount = results.filter((r) => r.via === "horizon").length;
+  results.push(await checkRefusedTx(info.raceLoser, vault));
+
   const firstFail = results.find((r) => r.state === "fail");
   if (firstFail) {
     return { status: "chain_fail", reason: firstFail.reason };
@@ -415,12 +456,11 @@ export async function verifyLiveChain() {
     return { status: "skipped", reason: firstSkip.reason };
   }
 
-  const horizonCount = results.filter((r) => r.via === "horizon").length;
   const viaNote =
     horizonCount > 0 ? `Soroban RPC + ${horizonCount} Horizon fallback` : "live Soroban RPC";
   return {
     status: "pass",
-    detail: `${viaNote} verified all ${info.proof.transactions.length} TXs == SUCCESS (settle TX ${workerATxHash} @ ledger ${workerALedger}, vault ${vault}, fee ${workerAFeeStroops})`,
+    detail: `${viaNote} verified all ${info.proof.transactions.length} TXs == SUCCESS and duplicate TX ${info.raceLoser.txHash} == FAILED (settle TX ${workerATxHash} @ ledger ${workerALedger}, vault ${vault}, fee ${workerAFeeStroops})`,
   };
 }
 

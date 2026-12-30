@@ -98,4 +98,6 @@ pub enum Error {
     /// The supplied ML-DSA signature variant does not match the stored root key variant.
     /// Cryptographic verification failures abort inside the host `ml_dsa_*_verify` call.
     MlDsaVerifierMismatch = 43,
+    /// The merchant contract keeps a receipt book and refused this settlement.
+    MerchantRejectedReceipt = 44,
 }

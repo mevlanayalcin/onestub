@@ -1,5 +1,5 @@
 /**
- * Panel 1 — testnet evidence.
+ * Panel 2 — testnet evidence.
  *
  * Renders exactly what `public/data/proof.json` carries and, independently of
  * that file, can ask the testnet RPC for a vault's live state. The two are
@@ -19,13 +19,13 @@ import {
   type ProofDocument,
 } from "../data";
 import { formatUnits, shorten, shortenHex } from "../format";
-import { readContract, TESTNET, toInteger, type ReadChannel } from "../live";
+import { readContract, TESTNET, toInteger } from "../live";
 import { Banner, Chip, ExternalLink, Field, KeyValues, Mono, Panel, Stat } from "../ui";
 
 type LiveRead =
   | { kind: "idle" }
   | { kind: "reading" }
-  | { kind: "ok"; channel: ReadChannel; state: VaultState; remaining: bigint }
+  | { kind: "ok"; state: VaultState; remaining: bigint }
   | { kind: "failed"; message: string };
 
 function levelName(index: number): string {
@@ -62,9 +62,8 @@ export function ProofExplorer() {
       const remainingRead = await readContract(vaultAddress, "get_remaining");
       setLive({
         kind: "ok",
-        channel: stateRead.channel,
-        state: decodeVaultState(stateRead.value),
-        remaining: toInteger(remainingRead.value),
+        state: decodeVaultState(stateRead),
+        remaining: toInteger(remainingRead),
       });
     } catch (error) {
       setLive({
@@ -76,7 +75,7 @@ export function ProofExplorer() {
 
   return (
     <Panel
-      index="01"
+      index="02"
       title="Live Testnet Proof Explorer"
       kicker="Deployed contracts, wasm hashes and transactions, plus a read-only RPC probe of the vault's live state."
     >
@@ -171,10 +170,10 @@ export function ProofExplorer() {
                 <tr key={transaction.hash}>
                   <td>{transaction.label ?? "settlement"}</td>
                   <td>
-                    <Mono>{transaction.fn ?? "—"}</Mono>
+                    <Mono>{transaction.fn ?? "-"}</Mono>
                   </td>
                   <td className="num">
-                    <Mono>{transaction.ledger ?? "—"}</Mono>
+                    <Mono>{transaction.ledger ?? "-"}</Mono>
                   </td>
                   <td>
                     <Chip tone={transaction.status === "SUCCESS" ? "ok" : "neutral"}>
@@ -241,9 +240,7 @@ export function ProofExplorer() {
             <div className="row row--between row--wrap">
               <div className="row row--wrap">
                 <Chip tone="ok">ledger read</Chip>
-                <Chip tone="info">
-                  {live.channel === "soroban-client" ? "SorobanClient" : "simulation fallback"}
-                </Chip>
+                <Chip tone="info">read-only simulation</Chip>
               </div>
               <span className="note">
                 root key <Mono>{levelName(live.state.rootLevel)}</Mono>

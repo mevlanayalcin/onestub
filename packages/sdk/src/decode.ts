@@ -33,8 +33,10 @@ export interface SettlementResult {
   paidAt: bigint;
   spentAfter: bigint;
   budget: bigint;
-  /** `W...` destination, so an operator can match the SAC event. */
+  /** `W...` or `M...` destination, so an operator can match the SAC event. */
   destination: string;
+  /** Whether the merchant contract also wrote its own receipt. */
+  receiptRecorded: boolean;
 }
 
 export interface MerchantReceipt {
@@ -120,6 +122,7 @@ export function decodeSettlement(scval: xdr.ScVal): SettlementResult {
     spentAfter: asBigInt(raw.spent_after),
     budget: asBigInt(raw.budget),
     destination: asString(raw.destination),
+    receiptRecorded: raw.receipt_recorded === true,
   };
 }
 

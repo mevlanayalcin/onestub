@@ -93,6 +93,7 @@ export const VaultError = {
   InvalidSessionTerms: 41,
   ExecutableAlreadyPinned: 42,
   MlDsaVerifierMismatch: 43,
+  MerchantRejectedReceipt: 44,
 } as const;
 
 export type VaultErrorName = keyof typeof VaultError;

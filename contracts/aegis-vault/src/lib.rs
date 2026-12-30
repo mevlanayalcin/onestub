@@ -30,7 +30,8 @@ use soroban_sdk::{
     auth::{Context, ContractContext, CustomAccountInterface},
     contract, contractevent, contractimpl,
     crypto::Hash,
-    token, Address, BytesN, Env, IntoVal, MuxedAddress, String, Symbol, TryFromVal, Val, Vec,
+    token, Address, BytesN, Env, Executable, IntoVal, InvokeError, MuxedAddress, String, Symbol,
+    TryFromVal, Val, Vec,
 };
 
 pub mod auth;
@@ -54,10 +55,12 @@ use crate::auth::{
 };
 
 /// Ledger TTL constants, in ledgers. Roughly 30 days for the extend target at
-/// 5 second ledgers.
-const INSTANCE_TTL_THRESHOLD: u32 = 480;
+/// 5 second ledgers. The threshold sits one day below the target, so the first
+/// write already lifts an entry above the network's minimum persistent TTL
+/// (about 7 days) and a busy vault pays for an extension at most once a day.
+const INSTANCE_TTL_THRESHOLD: u32 = INSTANCE_TTL_EXTEND - 17_280;
 const INSTANCE_TTL_EXTEND: u32 = 518_400;
-const PERSISTENT_TTL_THRESHOLD: u32 = 480;
+const PERSISTENT_TTL_THRESHOLD: u32 = PERSISTENT_TTL_EXTEND - 17_280;
 const PERSISTENT_TTL_EXTEND: u32 = 518_400;
 
 #[contractevent]
@@ -73,6 +76,7 @@ pub struct InvoiceSettled {
     pub spent_after: i128,
     pub budget: i128,
     pub paid_at: u64,
+    pub receipt_recorded: bool,
 }
 
 #[contractevent]
@@ -416,7 +420,8 @@ impl AegisVault {
     // -----------------------------------------------------------------
 
     /// Settle one approved invoice from this vault to `merchant`, which is a
-    /// muxed contract address whose id must equal `invoice_id`.
+    /// muxed contract (`W...`) or account (`M...`) address whose id must equal
+    /// `invoice_id`.
     ///
     /// All state changes happen before the token transfer and the merchant
     /// receipt write, and the whole invocation is atomic: if either of those
@@ -447,11 +452,20 @@ impl AegisVault {
         let vault = env.current_contract_address();
         token::Client::new(&env, &token).transfer(&vault, &merchant, &amount);
 
-        // The merchant keeps its own receipt book. A SAC credit to a contract
-        // does not invoke it, so the vault asks explicitly, and the merchant
-        // checks `payer_vault.require_auth()` (satisfied because the vault is
-        // the direct invoker of this call).
-        Self::record_merchant_receipt(&env, &merchant_address, &vault, invoice_id, &token, amount);
+        // A merchant contract may keep its own receipt book. A SAC credit to a
+        // contract does not invoke it, so the vault asks explicitly, and the
+        // merchant checks `payer_vault.require_auth()` (satisfied because the
+        // vault is the direct invoker of this call). A plain account or a
+        // contract without a receipt book is paid all the same: the vault's own
+        // `Paid` record is what makes the settlement final.
+        let receipt_recorded = Self::record_merchant_receipt(
+            &env,
+            &merchant_address,
+            &vault,
+            invoice_id,
+            &token,
+            amount,
+        )?;
 
         InvoiceSettled {
             merchant: merchant_address.clone(),
@@ -462,6 +476,7 @@ impl AegisVault {
             spent_after,
             budget,
             paid_at,
+            receipt_recorded,
         }
         .publish(&env);
 
@@ -474,6 +489,7 @@ impl AegisVault {
             spent_after,
             budget,
             destination: merchant.to_strkey(),
+            receipt_recorded,
         })
     }
 
@@ -517,7 +533,7 @@ impl AegisVault {
             .ok_or(Error::ArithmeticOverflow)?;
         env.storage().persistent().set(&key, &updated);
         Self::bump_persistent(&env, &key);
-        Self::bump_instance(&env);
+        Self::bump_instance_entry(&env);
         MuxedDeposit {
             to: to.to_strkey(),
             muxed_id: id,
@@ -778,16 +794,19 @@ impl AegisVault {
             env.storage().persistent().set(&skey, &next);
             Self::bump_persistent(env, &skey);
         }
-        Self::bump_instance(env);
+        Self::bump_instance_entry(env);
 
         Ok((token, invoice.paid_at, spent_after, budget))
     }
 
-    /// Asks the merchant to write its receipt for this settlement.
+    /// Asks the merchant to write its receipt for this settlement, and reports
+    /// whether it did.
     ///
-    /// Called through `invoke_contract` with an opaque return value so the vault
-    /// does not depend on the merchant's return type. A failure inside the
-    /// merchant reverts the whole settlement.
+    /// Called through `try_invoke_contract` with an opaque return value so the
+    /// vault does not depend on the merchant's return type. An account, a token
+    /// contract or a contract without `record_receipt` has no receipt book and
+    /// yields `false`. A merchant that has one and refuses with a contract error
+    /// (wrong token, duplicate receipt) reverts the whole settlement.
     fn record_merchant_receipt(
         env: &Env,
         merchant: &Address,
@@ -795,13 +814,26 @@ impl AegisVault {
         invoice_id: u64,
         token: &Address,
         amount: i128,
-    ) {
+    ) -> Result<bool, Error> {
+        if !matches!(merchant.executable(), Some(Executable::Wasm(_))) {
+            return Ok(false);
+        }
         let mut args: Vec<Val> = Vec::new(env);
         args.push_back(vault.to_val());
         args.push_back(invoice_id.into_val(env));
         args.push_back(token.to_val());
         args.push_back(amount.into_val(env));
-        let _: Val = env.invoke_contract(merchant, &Symbol::new(env, "record_receipt"), args);
+        match env.try_invoke_contract::<Val, InvokeError>(
+            merchant,
+            &Symbol::new(env, "record_receipt"),
+            args,
+        ) {
+            Ok(_) => Ok(true),
+            Err(Ok(InvokeError::Contract(_)) | Err(InvokeError::Contract(_))) => {
+                Err(Error::MerchantRejectedReceipt)
+            }
+            Err(_) => Ok(false),
+        }
     }
 
     /// Rejects any authorization context that is not an admin call on this vault
@@ -876,10 +908,21 @@ impl AegisVault {
         false
     }
 
+    /// Extends the vault instance and its shared contract code. Code rent for a
+    /// 40 KB wasm is several XLM per month, so only owner actions pay it.
     fn bump_instance(env: &Env) {
         env.storage()
             .instance()
             .extend_ttl(INSTANCE_TTL_THRESHOLD, INSTANCE_TTL_EXTEND);
+    }
+
+    /// Extends the vault instance alone, for calls paid by an agent or a depositor.
+    fn bump_instance_entry(env: &Env) {
+        env.deployer().extend_ttl_for_contract_instance(
+            env.current_contract_address(),
+            INSTANCE_TTL_THRESHOLD,
+            INSTANCE_TTL_EXTEND,
+        );
     }
 
     fn bump_persistent(env: &Env, key: &DataKey) {

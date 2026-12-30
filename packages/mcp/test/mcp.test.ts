@@ -2,9 +2,9 @@ import { spawn } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { Keypair, StrKey } from "@stellar/stellar-sdk";
-import { encodeMuxedContract } from "@aegispq/sdk";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Address, Keypair, StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
+import { encodeMuxedContract, invoiceDestination, SorobanClient } from "@aegispq/sdk";
 import { handleRequest, parseLine } from "../src/server.js";
 import type { ToolContext } from "../src/tools.js";
 
@@ -12,6 +12,10 @@ const CONTRACT = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM";
 const MERCHANT = "CBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
 const TOKEN = "CDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD";
 const WORKER = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 function statePath(): string {
   const directory = mkdtempSync(join(tmpdir(), "aegispq-mcp-"));
@@ -240,28 +244,8 @@ describe("MCP tools", () => {
     expect(result.content[0]!.text).toMatch(/keystore/);
   });
 
-  it("rejects non-muxed C... destination and mismatched W... id in submit_payment", async () => {
+  it("rejects mismatched W... and M... ids in submit_payment", async () => {
     const ctx = contextWithWorkerKeystore();
-    const nonMuxed = await handleRequest(
-      {
-        jsonrpc: "2.0",
-        id: 71,
-        method: "tools/call",
-        params: {
-          name: "submit_payment",
-          arguments: { vault: CONTRACT, merchant: MERCHANT, invoiceId: "2", amount: "20000000" },
-        },
-      },
-      ctx,
-    );
-    const nonMuxedRes = nonMuxed?.result as { content: Array<{ text: string }>; isError: boolean };
-    expect(nonMuxedRes.isError).toBe(true);
-    expect(JSON.parse(nonMuxedRes.content[0]!.text)).toMatchObject({
-      submitted: false,
-      code: "NotAMuxedContractStrkey",
-      numeric: 39,
-    });
-
     const validMerchant = StrKey.encodeContract(Buffer.alloc(32, 2));
     const wrongId = await handleRequest(
       {
@@ -283,6 +267,35 @@ describe("MCP tools", () => {
     const wrongIdRes = wrongId?.result as { content: Array<{ text: string }>; isError: boolean };
     expect(wrongIdRes.isError).toBe(true);
     expect(JSON.parse(wrongIdRes.content[0]!.text)).toMatchObject({
+      submitted: false,
+      code: "MuxedIdMismatch",
+      numeric: 28,
+    });
+
+    const account = Keypair.random().publicKey();
+    const wrongMuxedAccount = await handleRequest(
+      {
+        jsonrpc: "2.0",
+        id: 721,
+        method: "tools/call",
+        params: {
+          name: "submit_payment",
+          arguments: {
+            vault: CONTRACT,
+            merchant: invoiceDestination(account, 99n),
+            invoiceId: "2",
+            amount: "20000000",
+          },
+        },
+      },
+      ctx,
+    );
+    const wrongMuxedRes = wrongMuxedAccount?.result as {
+      content: Array<{ text: string }>;
+      isError: boolean;
+    };
+    expect(wrongMuxedRes.isError).toBe(true);
+    expect(JSON.parse(wrongMuxedRes.content[0]!.text)).toMatchObject({
       submitted: false,
       code: "MuxedIdMismatch",
       numeric: 28,
@@ -407,5 +420,304 @@ describe("stdio framing", () => {
     const second = JSON.parse(lines[1]!) as { result: { tools: unknown[] } };
     expect(first.result.serverInfo.name).toBe("aegispq-mcp");
     expect(second.result.tools).toHaveLength(4);
+  });
+});
+
+function receiptScVal(
+  token: string,
+  amount = 20_000_000n,
+  firstSeenAt = 1_700_000_000n,
+  invoiceId = 2n,
+) {
+  const sym = (key: string, val: xdr.ScVal) =>
+    new xdr.ScMapEntry({ key: xdr.ScVal.scvSymbol(key), val });
+  return xdr.ScVal.scvMap([
+    sym("amount", nativeToScVal(amount, { type: "i128" })),
+    sym("first_seen_at", nativeToScVal(firstSeenAt, { type: "u64" })),
+    sym("invoice_id", nativeToScVal(invoiceId, { type: "u64" })),
+    sym("token", Address.fromString(token).toScVal()),
+  ]);
+}
+
+function workerKeystore(worker: Keypair): string {
+  const dir = mkdtempSync(join(tmpdir(), "aegispq-mcp-ks-"));
+  writeFileSync(
+    join(dir, "worker.json"),
+    JSON.stringify({
+      publicKey: worker.publicKey(),
+      secretKey: Buffer.from(worker.rawSecretKey()).toString("hex"),
+    }),
+  );
+  return dir;
+}
+
+function customState(opts: {
+  worker: string;
+  merchant: string;
+  invoiceId?: string;
+  status?: "Approved" | "Paid";
+  receipts?: unknown[];
+}): string {
+  const invoiceId = opts.invoiceId ?? "2";
+  const directory = mkdtempSync(join(tmpdir(), "aegispq-mcp-"));
+  const path = join(directory, "state.json");
+  writeFileSync(
+    path,
+    JSON.stringify({
+      schema: "aegispq.state.v1",
+      network: "local-soroban-host",
+      vault: CONTRACT,
+      token: TOKEN,
+      budget: "100000000",
+      spent: "20000000",
+      highValueThreshold: "50000000",
+      ledgerSequence: 100,
+      ledgerTimestamp: "1700000000",
+      invoices: [
+        {
+          merchant: opts.merchant,
+          invoiceId,
+          token: TOKEN,
+          amount: "20000000",
+          deadline: "1700086400",
+          agents: [opts.worker],
+          status: opts.status ?? "Approved",
+          paidAt: opts.status === "Paid" ? "1700000000" : "0",
+        },
+      ],
+      sessions: [
+        {
+          delegate: opts.worker,
+          perTxCap: "20000000",
+          epochLimit: "100000000",
+          windowStart: "1700000000",
+          windowSpent: "20000000",
+          allowedTokens: [TOKEN],
+          allowedDestinations: [opts.merchant],
+          expiryLedger: 10000,
+          frozen: false,
+          revoked: false,
+        },
+      ],
+      receipts: opts.receipts ?? [],
+    }),
+  );
+  return path;
+}
+
+function callSubmitPayment(
+  ctx: ToolContext,
+  args: { vault: string; merchant: string; invoiceId: string; amount: string },
+) {
+  return handleRequest(
+    {
+      jsonrpc: "2.0",
+      id: 90,
+      method: "tools/call",
+      params: { name: "submit_payment", arguments: args },
+    },
+    ctx,
+  );
+}
+
+describe("submit_payment retry safety", () => {
+  it("describes C..., G..., W... and M... destinations in the schema", async () => {
+    const response = await handleRequest(
+      { jsonrpc: "2.0", id: 91, method: "tools/list" },
+      context(),
+    );
+    const tools = (response?.result as {
+      tools: Array<{ name: string; inputSchema: { properties: Record<string, { description?: string }> } }>;
+    }).tools;
+    const submit = tools.find((tool) => tool.name === "submit_payment")!;
+    expect(submit.inputSchema.properties.merchant!.description).toMatch(
+      /C\.\.\..*G\.\.\..*W\.\.\..*M\.\.\./,
+    );
+  });
+
+  it("accepts C..., G..., W... and M... and resolves the destination passed to the vault", async () => {
+    const contractMerchant = StrKey.encodeContract(Buffer.alloc(32, 2));
+    const accountMerchant = Keypair.random().publicKey();
+    const cases = [
+      {
+        base: contractMerchant,
+        input: contractMerchant,
+        destination: invoiceDestination(contractMerchant, 2n),
+      },
+      {
+        base: accountMerchant,
+        input: accountMerchant,
+        destination: invoiceDestination(accountMerchant, 2n),
+      },
+      {
+        base: contractMerchant,
+        input: invoiceDestination(contractMerchant, 2n),
+        destination: invoiceDestination(contractMerchant, 2n),
+      },
+      {
+        base: accountMerchant,
+        input: invoiceDestination(accountMerchant, 2n),
+        destination: invoiceDestination(accountMerchant, 2n),
+      },
+    ];
+
+    for (const entry of cases) {
+      const worker = Keypair.random();
+      const keystore = workerKeystore(worker);
+      const state = customState({ worker: worker.publicKey(), merchant: entry.base });
+      vi.spyOn(SorobanClient.prototype, "latestLedger").mockResolvedValue(100);
+      const calls: Array<{ args: xdr.ScVal[] }> = [];
+      vi.spyOn(SorobanClient.prototype, "submit").mockImplementation(async (call) => {
+        calls.push(call);
+        throw new Error("simulation failed: HostError: Error(Contract, #22)");
+      });
+
+      const response = await callSubmitPayment(
+        { network: "testnet", rpcUrl: "http://127.0.0.1:1", keystore, state },
+        { vault: CONTRACT, merchant: entry.input, invoiceId: "2", amount: "20000000" },
+      );
+      const result = response?.result as { content: Array<{ text: string }>; isError: boolean };
+      expect(result.isError).toBe(false);
+      expect(JSON.parse(result.content[0]!.text)).toEqual({
+        submitted: false,
+        alreadySettled: true,
+        receipt: null,
+      });
+      expect(calls[0]!.args[1]).toBeDefined();
+      expect(
+        (await import("@stellar/stellar-sdk")).scValToNative(calls[0]!.args[1]!),
+      ).toBe(entry.destination);
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("returns alreadySettled when the local policy mirror says AlreadyPaid", async () => {
+    const worker = Keypair.random();
+    const merchant = StrKey.encodeContract(Buffer.alloc(32, 2));
+    const record = {
+      payerVault: CONTRACT,
+      invoiceId: "2",
+      token: TOKEN,
+      amount: "20000000",
+      firstSeenAt: "1700000000",
+    };
+    const state = customState({
+      worker: worker.publicKey(),
+      merchant,
+      status: "Paid",
+      receipts: [record],
+    });
+    const keystore = workerKeystore(worker);
+    const submit = vi.spyOn(SorobanClient.prototype, "submit");
+
+    const response = await callSubmitPayment(
+      { network: "testnet", rpcUrl: "http://127.0.0.1:1", keystore, state },
+      { vault: CONTRACT, merchant, invoiceId: "2", amount: "20000000" },
+    );
+    const result = response?.result as { content: Array<{ text: string }>; isError: boolean };
+    expect(result.isError).toBe(false);
+    expect(JSON.parse(result.content[0]!.text)).toEqual({
+      submitted: false,
+      alreadySettled: true,
+      receipt: record,
+    });
+    expect(submit).not.toHaveBeenCalled();
+  });
+
+  it("reads the receipt from the state file when a state-mode submission hits #22", async () => {
+    const worker = Keypair.random();
+    const merchant = StrKey.encodeContract(Buffer.alloc(32, 2));
+    const record = {
+      payerVault: CONTRACT,
+      invoiceId: "2",
+      token: TOKEN,
+      amount: "20000000",
+      firstSeenAt: "1700000000",
+    };
+    const state = customState({
+      worker: worker.publicKey(),
+      merchant,
+      receipts: [record],
+    });
+    const keystore = workerKeystore(worker);
+    vi.spyOn(SorobanClient.prototype, "latestLedger").mockResolvedValue(100);
+    vi.spyOn(SorobanClient.prototype, "submit").mockRejectedValue(
+      new Error("simulation failed: HostError: Error(Contract, #22)"),
+    );
+    const read = vi.spyOn(SorobanClient.prototype, "read");
+
+    const response = await callSubmitPayment(
+      { network: "testnet", rpcUrl: "http://127.0.0.1:1", keystore, state },
+      { vault: CONTRACT, merchant, invoiceId: "2", amount: "20000000" },
+    );
+    const result = response?.result as { content: Array<{ text: string }>; isError: boolean };
+    expect(result.isError).toBe(false);
+    expect(JSON.parse(result.content[0]!.text)).toEqual({
+      submitted: false,
+      alreadySettled: true,
+      receipt: record,
+    });
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("returns alreadySettled with an RPC receipt when a FAILED submission reads is_paid true", async () => {
+    const worker = Keypair.random();
+    const merchant = StrKey.encodeContract(Buffer.alloc(32, 2));
+    const keystore = workerKeystore(worker);
+    vi.spyOn(SorobanClient.prototype, "latestLedger").mockResolvedValue(100);
+    vi.spyOn(SorobanClient.prototype, "submit").mockResolvedValue({
+      hash: "failedhash",
+      status: "FAILED",
+      ledger: 55,
+      error: "transaction failed",
+    });
+    const receiptToken = StrKey.encodeContract(Buffer.alloc(32, 3));
+    const read = vi.spyOn(SorobanClient.prototype, "read").mockImplementation(async (call) => {
+      if (call.fn === "is_paid") return xdr.ScVal.scvBool(true);
+      return receiptScVal(receiptToken);
+    });
+
+    const response = await callSubmitPayment(
+      { network: "testnet", rpcUrl: "http://127.0.0.1:1", keystore },
+      { vault: CONTRACT, merchant, invoiceId: "2", amount: "20000000" },
+    );
+    const result = response?.result as { content: Array<{ text: string }>; isError: boolean };
+    expect(result.isError).toBe(false);
+    expect(JSON.parse(result.content[0]!.text)).toEqual({
+      submitted: false,
+      alreadySettled: true,
+      receipt: {
+        invoiceId: "2",
+        token: receiptToken,
+        amount: "20000000",
+        firstSeenAt: "1700000000",
+      },
+    });
+    expect(read.mock.calls.some(([call]) => call.fn === "is_paid")).toBe(true);
+    expect(read.mock.calls.some(([call]) => call.fn === "get_receipt")).toBe(true);
+  });
+
+  it("returns alreadySettled with a null receipt for a G... merchant on #22", async () => {
+    const worker = Keypair.random();
+    const merchant = Keypair.random().publicKey();
+    const keystore = workerKeystore(worker);
+    vi.spyOn(SorobanClient.prototype, "latestLedger").mockResolvedValue(100);
+    vi.spyOn(SorobanClient.prototype, "submit").mockRejectedValue(
+      new Error("simulation failed: HostError: Error(Contract, #22)"),
+    );
+    const read = vi.spyOn(SorobanClient.prototype, "read");
+
+    const response = await callSubmitPayment(
+      { network: "testnet", rpcUrl: "http://127.0.0.1:1", keystore },
+      { vault: CONTRACT, merchant, invoiceId: "2", amount: "20000000" },
+    );
+    const result = response?.result as { content: Array<{ text: string }>; isError: boolean };
+    expect(result.isError).toBe(false);
+    expect(JSON.parse(result.content[0]!.text)).toEqual({
+      submitted: false,
+      alreadySettled: true,
+      receipt: null,
+    });
+    expect(read).not.toHaveBeenCalled();
   });
 });

@@ -186,8 +186,11 @@ pub struct Settlement {
     pub paid_at: u64,
     pub spent_after: i128,
     pub budget: i128,
-    /// `W...` form of the destination, so an operator can match the SAC event.
+    /// `W...` or `M...` form of the destination, so an operator can match the
+    /// SAC event.
     pub destination: String,
+    /// Whether the merchant contract also wrote its own receipt.
+    pub receipt_recorded: bool,
 }
 
 impl Settlement {
