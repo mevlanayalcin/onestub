@@ -8,7 +8,7 @@ export default defineConfig({
   worker: { format: "es" },
   resolve: {
     alias: {
-      "@aegispq/sdk": fileURLToPath(
+      "@onestub/sdk": fileURLToPath(
         new URL("../../packages/sdk/src/index.ts", import.meta.url),
       ),
     },

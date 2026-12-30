@@ -1,8 +1,8 @@
 {
-  "name": "@aegispq/web",
+  "name": "@onestub/web",
   "version": "0.1.0",
   "private": true,
-  "description": "The AegisPQ demo page: kill an agent mid-payment on Stellar Testnet.",
+  "description": "The Onestub demo page: kill an agent mid-payment on Stellar Testnet.",
   "license": "MIT",
   "author": "mevlanayalcin",
   "type": "module",
@@ -14,7 +14,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@aegispq/sdk": "0.1.0",
+    "@onestub/sdk": "0.1.0",
     "@fontsource-variable/libre-franklin": "5.3.1",
     "@stellar/stellar-sdk": "17.4.0",
     "react": "18.3.1",

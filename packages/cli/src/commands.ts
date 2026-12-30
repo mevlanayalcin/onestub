@@ -43,7 +43,7 @@ import {
   type MerchantReceipt,
   type SettlementReceipt,
   type SubmissionResult,
-} from "@aegispq/sdk";
+} from "@onestub/sdk";
 import {
   addressList,
   integer,
@@ -59,8 +59,8 @@ import {
   loadRoot,
   loadWorker,
 } from "./keystore.js";
-import { networkConfig, SorobanClient } from "@aegispq/sdk";
-import { parseState, settlementContext } from "@aegispq/sdk";
+import { networkConfig, SorobanClient } from "@onestub/sdk";
+import { parseState, settlementContext } from "@onestub/sdk";
 
 /** Default session length: about 7 days of 5 second ledgers. */
 const SESSION_LEDGERS = 120_960;

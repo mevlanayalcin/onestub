@@ -1,5 +1,5 @@
 [workspace]
-members = ["contracts/aegis-vault", "contracts/aegis-merchant", "contracts/aegis-fleet"]
+members = ["contracts/onestub-vault", "contracts/onestub-merchant", "contracts/onestub-fleet"]
 resolver = "2"
 
 [workspace.dependencies]

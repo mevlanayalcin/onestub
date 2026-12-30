@@ -15,7 +15,7 @@
     "types": ["node"],
     "baseUrl": ".",
     "paths": {
-      "@aegispq/sdk": ["../sdk/src/index.ts"]
+      "@onestub/sdk": ["../sdk/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts", "test/**/*.ts"]

@@ -10,7 +10,7 @@
 import type { SettlementResult } from "./decode.js";
 
 export interface SettlementReceipt {
-  schema: "aegispq.settlement.v1";
+  schema: "onestub.settlement.v1";
   network: string;
   vault: string;
   merchant: string;
@@ -42,7 +42,7 @@ export function settlementReceipt(params: {
 }): SettlementReceipt {
   const { settlement } = params;
   return {
-    schema: "aegispq.settlement.v1",
+    schema: "onestub.settlement.v1",
     network: params.network,
     vault: params.vault,
     merchant: settlement.merchant,

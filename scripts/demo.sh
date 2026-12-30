@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AegisPQ one-command demo.
+# Onestub one-command demo.
 #
 # After the first dependency download everything runs offline: contract tests,
 # TypeScript tests, an owner/worker keystore, a policy dry run against an
@@ -11,7 +11,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-TMP="${TMPDIR:-/tmp}/aegispq-demo-$$"
+TMP="${TMPDIR:-/tmp}/onestub-demo-$$"
 mkdir -p "$TMP"
 trap 'rm -rf "$TMP"' EXIT
 
@@ -20,7 +20,7 @@ section() {
   printf '\n== %s ==\n' "$1"
 }
 
-section "AegisPQ demo — one invoice, two workers, one debit"
+section "Onestub demo — one invoice, two workers, one debit"
 cat <<'TEXT'
 Everything below runs locally. Amounts are Testnet XLM in stroops; Testnet XLM
 has no market value. No wallet, API key or funded account is used.
@@ -85,9 +85,9 @@ section "Release wasm"
 if command -v stellar >/dev/null 2>&1; then
   echo "stellar CLI found: $(stellar --version | head -1)"
   echo "Building wasm for the vault, merchant and fleet contracts."
-  stellar contract build --manifest-path contracts/aegis-vault/Cargo.toml
-  stellar contract build --manifest-path contracts/aegis-merchant/Cargo.toml
-  stellar contract build --manifest-path contracts/aegis-fleet/Cargo.toml
+  stellar contract build --manifest-path contracts/onestub-vault/Cargo.toml
+  stellar contract build --manifest-path contracts/onestub-merchant/Cargo.toml
+  stellar contract build --manifest-path contracts/onestub-fleet/Cargo.toml
 else
   echo "SKIPPED wasm build: stellar CLI not on PATH."
 fi

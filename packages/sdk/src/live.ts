@@ -264,7 +264,7 @@ export async function deployVault(params: {
       addressArg(token),
       i128Arg(params.budget),
       i128Arg(params.highValueThreshold),
-      stringArg("aegis-vault-v1"),
+      stringArg("onestub-vault-v1"),
     ],
     label: "vault deployment",
   });

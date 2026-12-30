@@ -83,7 +83,7 @@ describe("machine readable receipts", () => {
     expect(receipt.amount).toBe("20000000");
     expect(receipt.remaining).toBe("80000000");
     expect(receipt.feeStroops).toBe("10000");
-    expect(receipt.schema).toBe("aegispq.settlement.v1");
+    expect(receipt.schema).toBe("onestub.settlement.v1");
   });
 
   it("rejects two paid records for the same invoice", () => {

@@ -1,7 +1,7 @@
 {
-  "name": "@aegispq/sdk",
+  "name": "@onestub/sdk",
   "version": "0.1.0",
-  "description": "AegisPQ TypeScript SDK: ML-DSA signing, domain-separated Soroban authorization entries, invoice policy checks, muxed contract addresses and receipts.",
+  "description": "Onestub TypeScript SDK: ML-DSA signing, domain-separated Soroban authorization entries, invoice policy checks, muxed contract addresses and receipts.",
   "license": "MIT",
   "author": "mevlanayalcin",
   "type": "module",

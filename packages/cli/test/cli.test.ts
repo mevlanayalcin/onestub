@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Address, Keypair, Networks, StrKey, TransactionBuilder, nativeToScVal, scValToNative, xdr } from "@stellar/stellar-sdk";
-import { encodeMuxedContract, invoiceDestination, SorobanClient } from "@aegispq/sdk";
+import { encodeMuxedContract, invoiceDestination, SorobanClient } from "@onestub/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseArgs, UsageError } from "../src/args.js";
 import { dispatch } from "../src/index.js";
@@ -16,8 +16,8 @@ const sdkMocks = vi.hoisted(() => ({
   fundWithFriendbot: vi.fn(),
 }));
 
-vi.mock("@aegispq/sdk", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@aegispq/sdk")>();
+vi.mock("@onestub/sdk", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@onestub/sdk")>();
   return {
     ...actual,
     deployVault: sdkMocks.deployVault,
@@ -39,12 +39,12 @@ const TOKEN = "CDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDDD";
 const WORKER = "GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWHF";
 
 function stateFile(overrides: Record<string, unknown> = {}): string {
-  const directory = mkdtempSync(join(tmpdir(), "aegispq-cli-"));
+  const directory = mkdtempSync(join(tmpdir(), "onestub-cli-"));
   const path = join(directory, "state.json");
   writeFileSync(
     path,
     JSON.stringify({
-      schema: "aegispq.state.v1",
+      schema: "onestub.state.v1",
       network: "local-soroban-host",
       vault: CONTRACT,
       token: TOKEN,
@@ -130,7 +130,7 @@ describe("argument parsing", () => {
 
 describe("keystore", () => {
   it("writes 0600 files and never exposes a secret in its description", () => {
-    const directory = mkdtempSync(join(tmpdir(), "aegispq-keys-"));
+    const directory = mkdtempSync(join(tmpdir(), "onestub-keys-"));
     const generated = generateKeystore({ directory, level: "Dsa65" });
     expect(generated.rootPublicKey).toHaveLength(1952 * 2);
     for (const name of ["root.json", "cosigner.json", "worker.json"]) {
@@ -360,7 +360,7 @@ describe("receipts", () => {
   });
 
   it("rejects a bundle with two debits for one invoice", async () => {
-    const directory = mkdtempSync(join(tmpdir(), "aegispq-bundle-"));
+    const directory = mkdtempSync(join(tmpdir(), "onestub-bundle-"));
     const path = join(directory, "bundle.json");
     writeFileSync(
       path,
@@ -516,7 +516,7 @@ const SUCCESS_RESULT = {
 };
 
 function tempKeystore(): { directory: string; workerPublicKey: string; cosignerPublicKey: string } {
-  const directory = mkdtempSync(join(tmpdir(), "aegispq-cli-keys-"));
+  const directory = mkdtempSync(join(tmpdir(), "onestub-cli-keys-"));
   const summary = generateKeystore({ directory, level: "Dsa44" });
   return {
     directory,
@@ -597,7 +597,7 @@ describe("settle retry safety", () => {
       ledger: 123,
       feeCharged: "100",
       receipt: {
-        schema: "aegispq.settlement.v1",
+        schema: "onestub.settlement.v1",
         network: "testnet",
         vault: CONTRACT,
         merchant,

@@ -59,21 +59,21 @@ describe("ML-DSA primitives", () => {
 
 describe("domain separation vectors", () => {
   // Produced by the Rust contract test `debug_vectors_for_sdk`:
-  // network id [2; 32], contract CAAAA...D2KM, protocol tag "AegisPQ:v1".
+  // network id [2; 32], contract CAAAA...D2KM, protocol tag "Onestub:v1".
   it("matches the contract's FIPS 204 context", () => {
     const context = domainContext({
       networkId: new Uint8Array(32).fill(2),
       contractAddress: "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
     });
     expect(toHex(context)).toBe(
-      "2f5d757b65b995b754271c49488839780deff693d7d9b6ec155f383d42025159",
+      "931610c5f8a1882f639d494d92f7df31180917deac142723c856549fae54618b",
     );
   });
 
   it("matches the signed message layout", () => {
     const message = authMessage("Dsa65", new Uint8Array(32).fill(0xab));
     expect(toHex(message)).toBe(
-      "416567697350513a617574683a763165abababababababababababababababababababababababababababababababab",
+      "4f6e65737475623a617574683a763165abababababababababababababababababababababababababababababababab",
     );
   });
 

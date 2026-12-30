@@ -1,5 +1,5 @@
 {
-  "schema": "aegispq.bench.v1",
+  "schema": "onestub.bench.v1",
   "generatedAt": "2026-12-14T16:51:51.562Z",
   "network": "testnet",
   "mode": "local",
@@ -45,72 +45,72 @@
   "host": {
     "status": "testnet_verified",
     "network": "testnet",
-    "generatedAt": "2026-12-30T15:48:28.293Z",
+    "generatedAt": "2026-12-30T19:32:18.383Z",
     "rows": [
       {
         "label": "Ed25519 (account auth)",
         "operation": "settle_invoice",
         "pkBytes": 32,
         "sigBytes": 64,
-        "hostCpuInstructions": 3283694,
+        "hostCpuInstructions": 3276722,
         "readBytes": 144,
         "writeBytes": 4500,
-        "feeStroops": "302523",
-        "clientSignMs": 0.21110000000771834,
-        "clientVerifyMs": 1.0117819999941275
+        "feeStroops": "313888",
+        "clientSignMs": 0.236706999996386,
+        "clientVerifyMs": 0.9912505000029341
       },
       {
         "label": "Ed25519 (source deposit_muxed)",
         "operation": "deposit_muxed",
         "pkBytes": 32,
         "sigBytes": 64,
-        "hostCpuInstructions": 1262603,
+        "hostCpuInstructions": 1258303,
         "readBytes": 144,
         "writeBytes": 524,
-        "feeStroops": "155255",
-        "clientSignMs": 0.21110000000771834,
-        "clientVerifyMs": 1.0117819999941275
+        "feeStroops": "161009",
+        "clientSignMs": 0.236706999996386,
+        "clientVerifyMs": 0.9912505000029341
       },
       {
         "label": "ML-DSA-44 + Ed25519",
         "operation": "set_budget",
         "pkBytes": 1312,
         "sigBytes": 2420,
-        "hostCpuInstructions": 4417014,
+        "hostCpuInstructions": 4415817,
         "readBytes": 0,
         "writeBytes": 2032,
-        "feeStroops": "18682",
-        "clientSignMs": 1.4773265000039828,
-        "clientVerifyMs": 0.3497524999984307
+        "feeStroops": "18683",
+        "clientSignMs": 1.0800510000044596,
+        "clientVerifyMs": 0.592630499995721
       },
       {
         "label": "ML-DSA-65 + Ed25519",
         "operation": "set_budget",
         "pkBytes": 1952,
         "sigBytes": 3309,
-        "hostCpuInstructions": 5476088,
+        "hostCpuInstructions": 5474891,
         "readBytes": 0,
         "writeBytes": 2672,
-        "feeStroops": "21397",
-        "clientSignMs": 1.2897594999958528,
-        "clientVerifyMs": 0.7037975000057486
+        "feeStroops": "21399",
+        "clientSignMs": 2.146103500002937,
+        "clientVerifyMs": 1.6886430000013206
       },
       {
         "label": "ML-DSA-87 + Ed25519",
         "operation": "set_budget",
         "pkBytes": 2592,
         "sigBytes": 4627,
-        "hostCpuInstructions": 7203776,
+        "hostCpuInstructions": 7202579,
         "readBytes": 0,
         "writeBytes": 3312,
-        "feeStroops": "25343",
-        "clientSignMs": 1.179406499999459,
-        "clientVerifyMs": 0.35588100000313716
+        "feeStroops": "25344",
+        "clientSignMs": 2.0443544999943697,
+        "clientVerifyMs": 0.714197499997681
       }
     ]
   },
   "notes": [
-    "authEntryBytes is the exact XDR length produced by @aegispq/sdk for this repository's vault call.",
+    "authEntryBytes is the exact XDR length produced by @onestub/sdk for this repository's vault call.",
     "signMsMedian for ML-DSA rows includes the ML-DSA signature, the mandatory Ed25519 co-signature and XDR assembly.",
     "Host CPU, memory, ledger bytes and fee are recorded only from a real Soroban RPC simulation; absent values are null."
   ]

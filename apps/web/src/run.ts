@@ -7,7 +7,7 @@ import {
   prepareDemo,
   raceSettlement,
   type AgentJob,
-} from "@aegispq/sdk";
+} from "@onestub/sdk";
 import type { StoryEvent } from "./story";
 
 interface AgentMessage {

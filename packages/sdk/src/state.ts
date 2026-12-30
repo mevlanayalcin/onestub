@@ -49,7 +49,7 @@ export interface ReceiptRecord {
 }
 
 export interface VaultStateFile {
-  schema: "aegispq.state.v1";
+  schema: "onestub.state.v1";
   network: string;
   vault: string;
   token: string;
@@ -69,8 +69,8 @@ export interface VaultStateFile {
  */
 export function parseState(json: string, source = "state"): VaultStateFile {
   const parsed = JSON.parse(json) as VaultStateFile;
-  if (parsed.schema !== "aegispq.state.v1") {
-    throw new Error(`${source} is not an aegispq.state.v1 file`);
+  if (parsed.schema !== "onestub.state.v1") {
+    throw new Error(`${source} is not an onestub.state.v1 file`);
   }
   return parsed;
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Embeds the release vault and merchant wasm in @aegispq/sdk, so the CLI, the
+ * Embeds the release vault and merchant wasm in @onestub/sdk, so the CLI, the
  * live demo and the web app can deploy them without a Rust toolchain.
  *
  * Usage:
@@ -18,7 +18,7 @@ const CONTRACTS = ["vault", "merchant"];
 
 const release = CONTRACTS.map((name) => {
   const wasm = readFileSync(
-    resolve(ROOT, `target/wasm32v1-none/release/aegis_${name}.wasm`),
+    resolve(ROOT, `target/wasm32v1-none/release/onestub_${name}.wasm`),
   );
   return { name, wasm, hash: createHash("sha256").update(wasm).digest("hex") };
 });

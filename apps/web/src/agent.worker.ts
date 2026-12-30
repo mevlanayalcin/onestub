@@ -1,6 +1,6 @@
 /** One agent in its own thread, so the page can kill it halfway through. */
 
-import { runAgent, type AgentJob } from "@aegispq/sdk";
+import { runAgent, type AgentJob } from "@onestub/sdk";
 
 self.onmessage = async ({ data }: MessageEvent<AgentJob>) => {
   try {

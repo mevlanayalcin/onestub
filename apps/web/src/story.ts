@@ -1,6 +1,6 @@
 /** What the page knows about a run. Every value comes from the ledger. */
 
-import type { DemoStep, RaceOutcome } from "@aegispq/sdk";
+import type { DemoStep, RaceOutcome } from "@onestub/sdk";
 
 export interface Story {
   phase: "idle" | "running" | "done" | "failed";

@@ -33,10 +33,10 @@ jobs:
         run: npm ci
 
       - name: Build SDK
-        run: npm run build -w @aegispq/sdk
+        run: npm run build -w @onestub/sdk
 
       - name: Build web dashboard
-        run: npm run build -w @aegispq/web
+        run: npm run build -w @onestub/web
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

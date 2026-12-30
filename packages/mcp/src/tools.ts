@@ -35,7 +35,7 @@ import {
   type PolicyDecision,
   type SettlementReceipt,
   type VaultStateFile,
-} from "@aegispq/sdk";
+} from "@onestub/sdk";
 
 export interface ToolContext {
   network: string;
@@ -86,7 +86,7 @@ export const TOOLS: ToolDefinition[] = [
   {
     name: "submit_payment",
     description:
-      "Settle one owner-approved invoice. Evaluates the local policy mirror before submission when AEGISPQ_STATE is set (the on-chain vault enforces every policy invariant regardless), enforces AEGISPQ_MAX_PER_TX when configured, and requires a worker keystore. If the invoice is already paid, returns alreadySettled with the receipt instead of failing.",
+      "Settle one owner-approved invoice. Evaluates the local policy mirror before submission when ONESTUB_STATE is set (the on-chain vault enforces every policy invariant regardless), enforces ONESTUB_MAX_PER_TX when configured, and requires a worker keystore. If the invoice is already paid, returns alreadySettled with the receipt instead of failing.",
     inputSchema: {
       type: "object",
       properties: {
@@ -139,7 +139,7 @@ function requireBigInt(args: Record<string, unknown>, name: string): bigint {
 function stateFor(ctx: ToolContext): VaultStateFile {
   if (!ctx.state) {
     throw new Error(
-      "no state file configured; set AEGISPQ_STATE or pass a state path to the server",
+      "no state file configured; set ONESTUB_STATE or pass a state path to the server",
     );
   }
   return parseState(readFileSync(ctx.state, "utf8"), ctx.state);
@@ -387,7 +387,7 @@ async function submitPayment(
   }
   if (!ctx.keystore) {
     return {
-      text: "no worker keystore configured; set AEGISPQ_KEYSTORE",
+      text: "no worker keystore configured; set ONESTUB_KEYSTORE",
       isError: true,
     };
   }

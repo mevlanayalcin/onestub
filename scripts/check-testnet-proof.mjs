@@ -72,12 +72,12 @@ export function verifyOfflineIntegrity() {
   const vs = proof.evidence?.verticalSlice;
   assert(vs && typeof vs === "object", "missing evidence.verticalSlice");
   assert(
-    vs.vault === proof.contracts["aegis-vault-v1"]?.contractId,
-    "verticalSlice.vault does not match contracts['aegis-vault-v1'].contractId",
+    vs.vault === proof.contracts["onestub-vault-v1"]?.contractId,
+    "verticalSlice.vault does not match contracts['onestub-vault-v1'].contractId",
   );
   assert(
-    vs.merchant === proof.contracts["aegis-merchant"]?.contractId,
-    "verticalSlice.merchant does not match contracts['aegis-merchant'].contractId",
+    vs.merchant === proof.contracts["onestub-merchant"]?.contractId,
+    "verticalSlice.merchant does not match contracts['onestub-merchant'].contractId",
   );
   assert(
     typeof vs.workerATxHash === "string" && /^[0-9a-f]{64}$/.test(vs.workerATxHash),
@@ -402,8 +402,8 @@ async function checkRefusedTx({ txHash, ledger }, vault) {
 }
 
 export async function verifyLiveChain() {
-  if (process.env.AEGISPQ_OFFLINE === "1") {
-    return { status: "skipped", reason: "offline mode (AEGISPQ_OFFLINE=1)" };
+  if (process.env.ONESTUB_OFFLINE === "1") {
+    return { status: "skipped", reason: "offline mode (ONESTUB_OFFLINE=1)" };
   }
 
   let info;

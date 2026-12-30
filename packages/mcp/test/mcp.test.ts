@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Address, Keypair, StrKey, nativeToScVal, xdr } from "@stellar/stellar-sdk";
-import { encodeMuxedContract, invoiceDestination, SorobanClient } from "@aegispq/sdk";
+import { encodeMuxedContract, invoiceDestination, SorobanClient } from "@onestub/sdk";
 import { handleRequest, parseLine } from "../src/server.js";
 import type { ToolContext } from "../src/tools.js";
 
@@ -18,12 +18,12 @@ afterEach(() => {
 });
 
 function statePath(): string {
-  const directory = mkdtempSync(join(tmpdir(), "aegispq-mcp-"));
+  const directory = mkdtempSync(join(tmpdir(), "onestub-mcp-"));
   const path = join(directory, "state.json");
   writeFileSync(
     path,
     JSON.stringify({
-      schema: "aegispq.state.v1",
+      schema: "onestub.state.v1",
       network: "local-soroban-host",
       vault: CONTRACT,
       token: TOKEN,
@@ -87,7 +87,7 @@ function context(): ToolContext {
 }
 
 function contextWithWorkerKeystore(): ToolContext {
-  const dir = mkdtempSync(join(tmpdir(), "aegispq-mcp-ks-"));
+  const dir = mkdtempSync(join(tmpdir(), "onestub-mcp-ks-"));
   const kp = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 7));
   writeFileSync(
     join(dir, "worker.json"),
@@ -110,7 +110,7 @@ describe("MCP protocol", () => {
     expect(response?.result).toMatchObject({
       protocolVersion: "2024-11-05",
       capabilities: { tools: {} },
-      serverInfo: { name: "aegispq-mcp" },
+      serverInfo: { name: "onestub-mcp" },
     });
   });
 
@@ -303,7 +303,7 @@ describe("MCP tools", () => {
   });
 
   it("evaluates policy against decoded base C... when submit_payment receives valid W...", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "aegispq-mcp-ks2-"));
+    const dir = mkdtempSync(join(tmpdir(), "onestub-mcp-ks2-"));
     const kp = Keypair.random();
     const validMerchant = StrKey.encodeContract(Buffer.alloc(32, 2));
     writeFileSync(
@@ -387,7 +387,7 @@ describe("stdio framing", () => {
   it("serves initialize and tools/list over stdin", async () => {
     const child = spawn(process.execPath, ["--import", "tsx", "src/index.ts"], {
       cwd: join(import.meta.dirname, ".."),
-      env: { ...process.env, AEGISPQ_STATE: statePath() },
+      env: { ...process.env, ONESTUB_STATE: statePath() },
       stdio: ["pipe", "pipe", "pipe"],
     });
 
@@ -418,7 +418,7 @@ describe("stdio framing", () => {
 
     const first = JSON.parse(lines[0]!) as { result: { serverInfo: { name: string } } };
     const second = JSON.parse(lines[1]!) as { result: { tools: unknown[] } };
-    expect(first.result.serverInfo.name).toBe("aegispq-mcp");
+    expect(first.result.serverInfo.name).toBe("onestub-mcp");
     expect(second.result.tools).toHaveLength(4);
   });
 });
@@ -456,7 +456,7 @@ function settlementScVal(merchant: string, token: string, invoiceId = 2n) {
 }
 
 function workerKeystore(worker: Keypair): string {
-  const dir = mkdtempSync(join(tmpdir(), "aegispq-mcp-ks-"));
+  const dir = mkdtempSync(join(tmpdir(), "onestub-mcp-ks-"));
   writeFileSync(
     join(dir, "worker.json"),
     JSON.stringify({
@@ -475,12 +475,12 @@ function customState(opts: {
   receipts?: unknown[];
 }): string {
   const invoiceId = opts.invoiceId ?? "2";
-  const directory = mkdtempSync(join(tmpdir(), "aegispq-mcp-"));
+  const directory = mkdtempSync(join(tmpdir(), "onestub-mcp-"));
   const path = join(directory, "state.json");
   writeFileSync(
     path,
     JSON.stringify({
-      schema: "aegispq.state.v1",
+      schema: "onestub.state.v1",
       network: "local-soroban-host",
       vault: CONTRACT,
       token: TOKEN,
@@ -828,7 +828,7 @@ describe("submit_payment retry safety", () => {
       submitted: true,
       hash: "settledhash",
       receipt: {
-        schema: "aegispq.settlement.v1",
+        schema: "onestub.settlement.v1",
         network: "testnet",
         vault: CONTRACT,
         merchant,

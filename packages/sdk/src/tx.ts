@@ -202,7 +202,7 @@ export function rootCredentials(params: {
  *
  * The callback `authorizeEntry` installs receives the host's 32-byte
  * `signature_payload`; the ML-DSA signature covers
- * `"AegisPQ:auth:v1" || level || payload` under the vault's FIPS 204 context,
+ * `"Onestub:auth:v1" || level || payload` under the vault's FIPS 204 context,
  * and the Ed25519 co-signature covers the same bytes. Both factors are always
  * present: `strict AND-mode` has no OR branch.
  */

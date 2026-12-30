@@ -74,10 +74,10 @@ items.push(
   ]),
 );
 items.push(run("threat matrix", "node", ["tests/threat-matrix.mjs"]));
-items.push(run("SDK tests", "npm", ["test", "-w", "@aegispq/sdk"]));
-items.push(run("CLI tests", "npm", ["test", "-w", "@aegispq/cli"]));
-items.push(run("MCP tests", "npm", ["test", "-w", "@aegispq/mcp"]));
-items.push(run("web tests", "npm", ["test", "-w", "@aegispq/web"]));
+items.push(run("SDK tests", "npm", ["test", "-w", "@onestub/sdk"]));
+items.push(run("CLI tests", "npm", ["test", "-w", "@onestub/cli"]));
+items.push(run("MCP tests", "npm", ["test", "-w", "@onestub/mcp"]));
+items.push(run("web tests", "npm", ["test", "-w", "@onestub/web"]));
 items.push(run("typecheck", "npm", ["run", "typecheck", "--workspaces", "--if-present"]));
 items.push(run("build", "npm", ["run", "build"]));
 items.push(run("offline vertical slice", "node", ["tests/vertical-slice.mjs"]));
@@ -91,7 +91,7 @@ items.push(
 
 const stellar = spawnSync("stellar", ["--version"], { cwd: ROOT, encoding: "utf8" });
 if (stellar.status === 0) {
-  for (const crate of ["aegis-vault", "aegis-merchant", "aegis-fleet"]) {
+  for (const crate of ["onestub-vault", "onestub-merchant", "onestub-fleet"]) {
     items.push(
       run(`stellar contract build: ${crate}`, "stellar", [
         "contract",
@@ -105,7 +105,7 @@ if (stellar.status === 0) {
   items.push(
     skip(
       "stellar contract build",
-      "stellar contract build --manifest-path contracts/aegis-vault/Cargo.toml",
+      "stellar contract build --manifest-path contracts/onestub-vault/Cargo.toml",
       "stellar CLI not on PATH",
     ),
   );
@@ -118,7 +118,7 @@ items.push(
   ]),
 );
 
-if (process.env.AEGISPQ_OFFLINE !== "1") {
+if (process.env.ONESTUB_OFFLINE !== "1") {
   const started = Date.now();
   const liveProc = spawnSync("node", ["scripts/check-testnet-proof.mjs", "--live"], {
     cwd: ROOT,
@@ -159,15 +159,15 @@ if (process.env.AEGISPQ_OFFLINE !== "1") {
     skip(
       "Live Testnet RPC / archival Horizon check",
       "node scripts/check-testnet-proof.mjs --live (Soroban RPC getTransaction / Horizon archival fallback on evidence/testnet/proof.json)",
-      "skipped in offline mode (AEGISPQ_OFFLINE=1)",
+      "skipped in offline mode (ONESTUB_OFFLINE=1)",
     ),
   );
 }
 
 const document = {
-  schema: "aegispq.evidence.v1",
+  schema: "onestub.evidence.v1",
   generatedAt: new Date().toISOString(),
-  commit: process.env.AEGISPQ_GIT_COMMIT || commit(),
+  commit: process.env.ONESTUB_GIT_COMMIT || commit(),
   environment: {
     platform: process.platform,
     node: version("node"),

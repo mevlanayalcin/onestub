@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * aegispq - human operations for an AegisPQ vault.
+ * onestub - human operations for an Onestub vault.
  *
  * The CLI never prints secret keys. Every command supports `--json` for
  * scripted verification and exits with:
@@ -30,7 +30,7 @@ import {
   type CommandResult,
 } from "./commands.js";
 
-const HELP_TEXT = `aegispq <command> [flags]
+const HELP_TEXT = `onestub <command> [flags]
 
 Commands:
   keygen          --out DIR [--level Dsa44|Dsa65|Dsa87] [--force]

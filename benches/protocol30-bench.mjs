@@ -18,9 +18,9 @@
  *   node benches/protocol30-bench.mjs [--json PATH] [--iterations N]
  *
  * Optional host run:
- *   AEGISPQ_BENCH_RPC=https://soroban-testnet.stellar.org \
- *   AEGISPQ_BENCH_SOURCE=S... \
- *   AEGISPQ_BENCH_VAULT=C... \
+ *   ONESTUB_BENCH_RPC=https://soroban-testnet.stellar.org \
+ *   ONESTUB_BENCH_SOURCE=S... \
+ *   ONESTUB_BENCH_VAULT=C... \
  *   node benches/protocol30-bench.mjs
  */
 
@@ -45,7 +45,7 @@ import {
   signAccountAuthorization,
   signRootAuthorization,
   verify,
-} from "@aegispq/sdk";
+} from "@onestub/sdk";
 
 const VAULT = "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM";
 const MERCHANT = "CAAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQC526";
@@ -53,7 +53,7 @@ const TOKEN = "CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ";
 const WORKER = Keypair.fromRawEd25519Seed(Buffer.alloc(32, 3)).publicKey();
 const ML_SEED = new Uint8Array(32).fill(7);
 const ED_SEED = new Uint8Array(32).fill(8);
-const ITERATIONS = Number(process.env.AEGISPQ_BENCH_ITERATIONS ?? 30);
+const ITERATIONS = Number(process.env.ONESTUB_BENCH_ITERATIONS ?? 30);
 const EXPIRATION = 50_000;
 
 let lastRootAuth = null;
@@ -171,14 +171,14 @@ async function rootRow(level) {
 }
 
 async function measureHost(auth) {
-  const rpcUrl = process.env.AEGISPQ_BENCH_RPC;
-  const sourceSecret = process.env.AEGISPQ_BENCH_SOURCE;
-  const vault = process.env.AEGISPQ_BENCH_VAULT;
+  const rpcUrl = process.env.ONESTUB_BENCH_RPC;
+  const sourceSecret = process.env.ONESTUB_BENCH_SOURCE;
+  const vault = process.env.ONESTUB_BENCH_VAULT;
   if (!rpcUrl || !sourceSecret || !vault) {
     return {
       status: "not-attempted",
       reason:
-        "set AEGISPQ_BENCH_RPC, AEGISPQ_BENCH_SOURCE and AEGISPQ_BENCH_VAULT to measure the host cost of a deployed vault",
+        "set ONESTUB_BENCH_RPC, ONESTUB_BENCH_SOURCE and ONESTUB_BENCH_VAULT to measure the host cost of a deployed vault",
     };
   }
   const source = Keypair.fromSecret(sourceSecret);
@@ -219,7 +219,7 @@ try {
 }
 
 const document = {
-  schema: "aegispq.bench.v1",
+  schema: "onestub.bench.v1",
   generatedAt: startedAt,
   network: "testnet",
   mode: host.status === "ok" ? "host" : "local",
@@ -227,7 +227,7 @@ const document = {
   rows,
   host,
   notes: [
-    "authEntryBytes is the exact XDR length produced by @aegispq/sdk for this repository's vault call.",
+    "authEntryBytes is the exact XDR length produced by @onestub/sdk for this repository's vault call.",
     "signMsMedian for ML-DSA rows includes the ML-DSA signature, the mandatory Ed25519 co-signature and XDR assembly.",
     "Host CPU, memory, ledger bytes and fee are recorded only from a real Soroban RPC simulation; absent values are null.",
   ],

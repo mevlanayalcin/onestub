@@ -21,7 +21,7 @@ import {
   prepareDemo,
   raceSettlement,
   runAgent,
-} from "@aegispq/sdk";
+} from "@onestub/sdk";
 
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 const xlm = (stroops) => `${Number(stroops) / 1e7} XLM`;

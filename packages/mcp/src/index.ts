@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 /**
- * `aegispq-mcp` - MCP server entry point.
+ * `onestub-mcp` - MCP server entry point.
  *
  * Configuration comes from the environment so an agent host can launch it
  * without arguments:
  *
- *   AEGISPQ_NETWORK       testnet | futurenet | mainnet | local (default testnet)
+ *   ONESTUB_NETWORK       testnet | futurenet | mainnet | local (default testnet)
  *   STELLAR_RPC_URL       override the network's RPC endpoint
- *   AEGISPQ_STATE         offline state file (enables dry runs without RPC)
- *   AEGISPQ_KEYSTORE      directory holding worker.json (never root.json)
- *   AEGISPQ_MAX_PER_TX    hard ceiling in stroops for submit_payment
- *   AEGISPQ_SOURCE_SECRET funded account secret for read-only simulations
+ *   ONESTUB_STATE         offline state file (enables dry runs without RPC)
+ *   ONESTUB_KEYSTORE      directory holding worker.json (never root.json)
+ *   ONESTUB_MAX_PER_TX    hard ceiling in stroops for submit_payment
+ *   ONESTUB_SOURCE_SECRET funded account secret for read-only simulations
  */
 
 import { createInterface } from "node:readline";
@@ -18,14 +18,14 @@ import { handleRequest, parseLine } from "./server.js";
 import type { ToolContext } from "./tools.js";
 
 function contextFromEnv(): ToolContext {
-  const max = process.env.AEGISPQ_MAX_PER_TX;
+  const max = process.env.ONESTUB_MAX_PER_TX;
   return {
-    network: process.env.AEGISPQ_NETWORK ?? "testnet",
-    rpcUrl: process.env.STELLAR_RPC_URL ?? process.env.AEGISPQ_RPC_URL,
-    state: process.env.AEGISPQ_STATE,
-    keystore: process.env.AEGISPQ_KEYSTORE,
+    network: process.env.ONESTUB_NETWORK ?? "testnet",
+    rpcUrl: process.env.STELLAR_RPC_URL ?? process.env.ONESTUB_RPC_URL,
+    state: process.env.ONESTUB_STATE,
+    keystore: process.env.ONESTUB_KEYSTORE,
     maxPerTx: max === undefined ? undefined : BigInt(max),
-    sourceSecret: process.env.AEGISPQ_SOURCE_SECRET,
+    sourceSecret: process.env.ONESTUB_SOURCE_SECRET,
   };
 }
 

@@ -1,6 +1,6 @@
-# AegisPQ architecture
+# Onestub architecture
 
-AegisPQ is one invoice, two workers, one debit: an ML-DSA root owner approves a
+Onestub is one invoice, two workers, one debit: an ML-DSA root owner approves a
 merchant invoice, two independent delegated workers may try to settle it, and
 the vault permits exactly one debit. The vault's own `Paid` record is final. A
 merchant contract may also keep its own receipt, so a worker that lost the
@@ -12,7 +12,7 @@ response can recover it without sharing a database.
 apps/web (one static page)
         │  the live demo: each agent runs in its own web worker
         ▼
-packages/sdk (@aegispq/sdk)
+packages/sdk (@onestub/sdk)
         │  domain separation, auth entries, XDR builders, policy, decode, receipts,
         │  safe retries, embedded release wasm, live demo
         ├──────────────┐
@@ -23,13 +23,13 @@ packages/cli      packages/mcp
                ▼
      Stellar Testnet · Protocol 30
      ┌──────────────┐   ┌────────────────────┐
-     │ aegis-fleet  │──▶│ shared executable  │
-     │ CAP-85       │   │ ref "aegis-vault-v1"│
+     │ onestub-fleet  │──▶│ shared executable  │
+     │ CAP-85       │   │ ref "onestub-vault-v1"│
      └──────┬───────┘   └─────────┬──────────┘
             │ deploys              │
             ▼                      ▼
      ┌──────────────┐      ┌──────────────────┐
-     │ aegis-vault  │      │ aegis-merchant   │
+     │ onestub-vault  │      │ onestub-merchant   │
      │ root ML-DSA  │      │ optional write-  │
      │ + AND-mode   │─────▶│ once receipt per │
      │ CAP-71/84    │      │ (vault, invoice) │
@@ -65,10 +65,10 @@ The FIPS 204 context binds a signature to the network id, the exact vault
 address and the protocol tag:
 
 ```
-sha256(network_id ‖ Address.toScVal(vault).toXDR() ‖ "AegisPQ:v1")
+sha256(network_id ‖ Address.toScVal(vault).toXDR() ‖ "Onestub:v1")
 ```
 
-The root signs `"AegisPQ:auth:v1" ‖ level_tag ‖ signature_payload`, where
+The root signs `"Onestub:auth:v1" ‖ level_tag ‖ signature_payload`, where
 `signature_payload` is the host's 32-byte authorization hash. The Ed25519
 co-signer signs the same message. A signature made for Dsa65 cannot verify under
 Dsa44, on another network, or against another vault.
@@ -98,7 +98,7 @@ threshold and target.
    emits `InvoiceSettled`. If the merchant has a receipt book and returns a
    contract error, the whole settlement reverts with `MerchantRejectedReceipt`
    (#44). (Note: direct SAC `transfer` invocations authorized via root or CAP-71
-   `__check_auth` mark the invoice paid inside `aegis-vault` without invoking
+   `__check_auth` mark the invoice paid inside `onestub-vault` without invoking
    `record_receipt` or emitting `InvoiceSettled`.)
 4. Worker B retries the same invoice. With an active session, the vault returns
    `AlreadyPaid (22)` and no second transfer happens. Both attempts can land in
@@ -110,5 +110,5 @@ threshold and target.
    contract without a receipt book, `is_paid` and the vault state are the
    record.
 
-The full sequence is covered by `contracts/aegis-vault/src/test.rs` and the
+The full sequence is covered by `contracts/onestub-vault/src/test.rs` and the
 offline slice in `tests/vertical-slice.mjs`.

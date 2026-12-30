@@ -7,11 +7,11 @@ function decode(base64: string): Uint8Array {
 /** The release contracts: SHA-256 of each wasm and a loader for its bytes. */
 export const RELEASE_WASM = {
   vault: {
-    hash: "336ff1f43424f1d6c35ad2a5d3f0b96ba8e87fe5b9c98e7c7fa2b8ec9564fda7",
+    hash: "6d4102997c65ab8e4947a3db5bc29909b1fd5aafdf8bc2834475daffbc587dbc",
     load: async () => decode((await import("./wasm/vault.js")).default),
   },
   merchant: {
-    hash: "9978e3df6cdb79a10fc6c6967623e58b08b80323f5b651cbdaafc965cca97144",
+    hash: "d382ca21c79738edbd28e9174c0c2cc3dc9ab34bb1dc280fa23cc926ed112599",
     load: async () => decode((await import("./wasm/merchant.js")).default),
   },
 } as const;

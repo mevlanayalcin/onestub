@@ -53,7 +53,7 @@ jobs:
       - name: upload local evidence
         uses: actions/upload-artifact@v4
         with:
-          name: aegispq-local-evidence
+          name: onestub-local-evidence
           path: |
             evidence/local/bench.json
             benches/results.json

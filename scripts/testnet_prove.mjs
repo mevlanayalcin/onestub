@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * AegisPQ Testnet proof run.
+ * Onestub Testnet proof run.
  *
  * This script performs the complete Testnet evidence sequence against the
  * Soroban Testnet RPC and records only real chain observations:
  *
  *   1. Protocol 30 check via JSON-RPC `getVersionInfo`
  *   2. Upload the vault, merchant and fleet WASM binaries
- *   3. Deploy aegis-merchant and aegis-fleet
- *   4. Register `aegis-vault-v1` as a CAP-85 executable reference
+ *   3. Deploy onestub-merchant and onestub-fleet
+ *   4. Register `onestub-vault-v1` as a CAP-85 executable reference
  *   5. Deploy vault v1 and v2 from the fleet ExternalRef
  *   6. Fund vault v1 through the native XLM SAC
  *   7. Approve invoice 1, register sessions for worker A and B
@@ -35,9 +35,9 @@
  *   node scripts/testnet_prove.mjs --self-check    # offline SDK/XDR self-check
  *
  * Optional environment:
- *   AEGISPQ_RPC_URL       override the Testnet Soroban RPC URL
+ *   ONESTUB_RPC_URL       override the Testnet Soroban RPC URL
  *   STELLAR_SOURCE_SECRET funded source account secret (otherwise resolved
- *                         with `stellar keys secret aegispq-personal`)
+ *                         with `stellar keys secret onestub-personal`)
  *   STELLAR_BIN           override the `stellar` CLI binary path
  */
 
@@ -112,17 +112,17 @@ import {
   u64Arg,
   vecArg,
   verify as verifyMlDsa,
-} from "@aegispq/sdk";
+} from "@onestub/sdk";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const rpcUrl = process.env.AEGISPQ_RPC_URL ?? "https://soroban-testnet.stellar.org";
+const rpcUrl = process.env.ONESTUB_RPC_URL ?? "https://soroban-testnet.stellar.org";
 const NETWORK_PASSPHRASE = Networks.TESTNET;
 let server;
 const transactions = [];
 
 const BASE_FEE = "100000";
 const INSTALL_WASM_DIR = "target/wasm32v1-none/release";
-const TAG = "aegis-vault-v1";
+const TAG = "onestub-vault-v1";
 const BENCH_ITERATIONS = 10;
 const EXPLORER_TX = "https://stellar.expert/explorer/testnet/tx/";
 
@@ -297,11 +297,11 @@ function loadSourceKeypair() {
   }
   const output = execFileSync(
     resolveStellarBinary(),
-    ["keys", "secret", "aegispq-personal"],
+    ["keys", "secret", "onestub-personal"],
     { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] },
   ).trim();
   if (!output) {
-    throw new Error("stellar keys secret aegispq-personal returned empty output");
+    throw new Error("stellar keys secret onestub-personal returned empty output");
   }
   return Keypair.fromSecret(output);
 }
@@ -735,7 +735,7 @@ async function deployCustomContract({ wasmHash, constructorArgs, label }) {
 }
 
 function vaultConstructorArgs(level, rootKey, token) {
-  // Order matches contracts/aegis-vault/src/lib.rs::__constructor (lines 139-147):
+  // Order matches contracts/onestub-vault/src/lib.rs::__constructor (lines 139-147):
   // root_key, classical_key, token, budget, high_value_threshold, executable_tag.
   return vecArg([
     mlDsaPublicKey(level, rootKey.publicKey),
@@ -830,7 +830,7 @@ function selfCheckMap(entries) {
 }
 
 async function runSelfCheck() {
-  console.log("AegisPQ offline SDK self-check");
+  console.log("Onestub offline SDK self-check");
 
   const rawUrl = "https://user:secret@example.com:8443/rpc/key?token=abc";
   const sanitized = sanitizeRpcOrigin(rawUrl);
@@ -1036,7 +1036,7 @@ async function runSelfCheck() {
 
   const executableTagKey = xdr.ScVal.scvExecutableTag(TAG);
   assertString(executableTagKey.type, "scvExecutableTag", "executable ref storage key ScVal");
-  // DataKey::Session(Address) per contracts/aegis-vault/src/types.rs:106.
+  // DataKey::Session(Address) per contracts/onestub-vault/src/types.rs:106.
   const sessionStorageKeyCheck = xdr.ScVal.scvVec([
     xdr.ScVal.scvSymbol("Session"),
     addressArg(worker.publicKey()),
@@ -1235,8 +1235,8 @@ async function runSelfCheck() {
 }
 
 async function main() {
-  console.log("AegisPQ Testnet proof run");
-  // Construct the RPC client inside main so malformed AEGISPQ_RPC_URL values
+  console.log("Onestub Testnet proof run");
+  // Construct the RPC client inside main so malformed ONESTUB_RPC_URL values
   // are caught by the redacting top-level error handler below.
   server = new rpc.Server(rpcUrl, { allowHttp: rpcUrl.startsWith("http://") });
 
@@ -1279,9 +1279,9 @@ async function main() {
   console.log("PASS worker A and worker B funded");
 
   const wasmFiles = {
-    vault: resolve(ROOT, INSTALL_WASM_DIR, "aegis_vault.wasm"),
-    merchant: resolve(ROOT, INSTALL_WASM_DIR, "aegis_merchant.wasm"),
-    fleet: resolve(ROOT, INSTALL_WASM_DIR, "aegis_fleet.wasm"),
+    vault: resolve(ROOT, INSTALL_WASM_DIR, "onestub_vault.wasm"),
+    merchant: resolve(ROOT, INSTALL_WASM_DIR, "onestub_merchant.wasm"),
+    fleet: resolve(ROOT, INSTALL_WASM_DIR, "onestub_fleet.wasm"),
   };
   for (const [name, path] of Object.entries(wasmFiles)) {
     if (!existsSync(path)) {
@@ -1292,19 +1292,19 @@ async function main() {
   }
 
   const vaultUpload = await uploadWasm({
-    name: "aegis_vault.wasm",
+    name: "onestub_vault.wasm",
     path: wasmFiles.vault,
-    label: "upload aegis_vault.wasm",
+    label: "upload onestub_vault.wasm",
   });
   const merchantUpload = await uploadWasm({
-    name: "aegis_merchant.wasm",
+    name: "onestub_merchant.wasm",
     path: wasmFiles.merchant,
-    label: "upload aegis_merchant.wasm",
+    label: "upload onestub_merchant.wasm",
   });
   const fleetUpload = await uploadWasm({
-    name: "aegis_fleet.wasm",
+    name: "onestub_fleet.wasm",
     path: wasmFiles.fleet,
-    label: "upload aegis_fleet.wasm",
+    label: "upload onestub_fleet.wasm",
   });
   const vaultWasmHash = vaultUpload.returnedHash;
   const merchantWasmHash = merchantUpload.returnedHash;
@@ -1318,20 +1318,20 @@ async function main() {
 
   const merchantDeployment = await deployCustomContract({
     wasmHash: merchantWasmHash,
-    // contracts/aegis-merchant/src/lib.rs::__constructor (line 99): (admin, token).
+    // contracts/onestub-merchant/src/lib.rs::__constructor (line 99): (admin, token).
     constructorArgs: [
       addressArg(source.publicKey()),
       addressArg(xlmSac),
     ],
-    label: "deploy aegis-merchant",
+    label: "deploy onestub-merchant",
   });
   const merchantId = merchantDeployment.contractId;
-  console.log(`aegis-merchant ${merchantId}`);
+  console.log(`onestub-merchant ${merchantId}`);
 
   const FLEET_TIMELOCK_SECS = 5n;
   const fleetDeployment = await deployCustomContract({
     wasmHash: fleetWasmHash,
-    // contracts/aegis-fleet/src/lib.rs::__constructor:
+    // contracts/onestub-fleet/src/lib.rs::__constructor:
     // (root_key, classical_key, timelock_secs, vault_tag).
     constructorArgs: [
       mlDsaPublicKey("Dsa65", root65.publicKey),
@@ -1339,10 +1339,10 @@ async function main() {
       u64Arg(FLEET_TIMELOCK_SECS),
       stringArg(TAG),
     ],
-    label: "deploy aegis-fleet",
+    label: "deploy onestub-fleet",
   });
   fleetId = fleetDeployment.contractId;
-  console.log(`aegis-fleet ${fleetId}`);
+  console.log(`onestub-fleet ${fleetId}`);
 
   const regAuth = await nextFleetAuth();
   const registerCall = {
@@ -1374,20 +1374,20 @@ async function main() {
   });
 
   const vault1Deployment = await deployVaultFromFleet({
-    label: "deploy aegis-vault v1 from fleet ExternalRef",
+    label: "deploy onestub-vault v1 from fleet ExternalRef",
     level: "Dsa65",
     rootKey: root65Key,
   });
   const vault1Id = vault1Deployment.vaultId;
-  console.log(`aegis-vault-v1 ${vault1Id}`);
+  console.log(`onestub-vault-v1 ${vault1Id}`);
 
   const vault2Deployment = await deployVaultFromFleet({
-    label: "deploy aegis-vault v2 from fleet ExternalRef",
+    label: "deploy onestub-vault v2 from fleet ExternalRef",
     level: "Dsa65",
     rootKey: root65Key,
   });
   const vault2Id = vault2Deployment.vaultId;
-  console.log(`aegis-vault-v2 ${vault2Id}`);
+  console.log(`onestub-vault-v2 ${vault2Id}`);
 
   const fundCall = {
     vault: xlmSac,
@@ -1537,7 +1537,7 @@ async function main() {
   assertBigInt(receipt.amount, 10_000_000n, "merchant receipt amount");
 
   // Worker B retries the same invoice. This is a simulation only: the chain
-  // must refuse it with AlreadyPaid (contract error 22; contracts/aegis-vault/
+  // must refuse it with AlreadyPaid (contract error 22; contracts/onestub-vault/
   // src/error.rs line 57) before any fee is paid.
   const workerBSettleCall = settleCall({
     vault: vault1Id,
@@ -1611,9 +1611,9 @@ async function main() {
 
   // Approve an unpaid invoice for worker B before freezing so the post-freeze
   // simulation exercises SessionFrozen (#15) rather than AlreadyPaid (#22).
-  // Contract: contracts/aegis-vault/src/lib.rs::settle_invoice calls
+  // Contract: contracts/onestub-vault/src/lib.rs::settle_invoice calls
   // load_active_session (lines 437-445) before apply_settlement; error codes are
-  // in contracts/aegis-vault/src/error.rs (SessionFrozen = 15 line 43,
+  // in contracts/onestub-vault/src/error.rs (SessionFrozen = 15 line 43,
   // AlreadyPaid = 22 line 57).
   await submitRootCall({
     call: approveCall({
@@ -1654,7 +1654,7 @@ async function main() {
   // Prove the freeze write happened in the same ledger as the freeze
   // transaction, and that the frozen session is rejected on the next attempt.
   // DataKey::Session(Address) is encoded as ScVal::Vec([Symbol("Session"), Address])
-  // (contracts/aegis-vault/src/types.rs::DataKey, line 106).
+  // (contracts/onestub-vault/src/types.rs::DataKey, line 106).
   const sessionStorageKey = xdr.ScVal.scvVec([
     xdr.ScVal.scvSymbol("Session"),
     addressArg(workerB.publicKey()),
@@ -2037,14 +2037,14 @@ async function main() {
   // while detached vault2 remains Pinned to the original vaultWasmHash.
   const vaultUpgradeWasm = appendWasmCustomSection(
     readFileSync(wasmFiles.vault),
-    "aegispq-v2",
+    "onestub-v2",
     Buffer.from("v2"),
   );
   const vaultUpgradeUpload = await uploadWasmBytes({
-    name: "aegis_vault_v2_upgrade.wasm",
+    name: "onestub_vault_v2_upgrade.wasm",
     wasm: vaultUpgradeWasm,
-    label: "upload aegis_vault_v2_upgrade.wasm",
-    relativePath: `${INSTALL_WASM_DIR}/aegis_vault.wasm+custom(aegispq-v2)`,
+    label: "upload onestub_vault_v2_upgrade.wasm",
+    relativePath: `${INSTALL_WASM_DIR}/onestub_vault.wasm+custom(onestub-v2)`,
   });
   const vaultUpgradeWasmHash = vaultUpgradeUpload.returnedHash;
 
@@ -2073,7 +2073,7 @@ async function main() {
         xdr.ScVal.scvBytes(fromHex(vaultUpgradeWasmHash)),
       ],
     },
-    label: "propose_upgrade aegis-vault-v1 -> v2 upgrade wasm",
+    label: "propose_upgrade onestub-vault-v1 -> v2 upgrade wasm",
   });
   const proposalVal = await readContract(readCall({ vault: fleetId, fn: "proposal" }));
   const proposalNative = scValToNative(proposalVal);
@@ -2144,7 +2144,7 @@ async function main() {
         }),
       ],
     },
-    label: "execute_upgrade aegis-vault-v1 after timelock",
+    label: "execute_upgrade onestub-vault-v1 after timelock",
   });
   const upgradedRefValue = await readContract({
     vault: fleetId,
@@ -2342,28 +2342,28 @@ async function main() {
     deployerPublicKey: source.publicKey(),
     rpcOrigin: publicRpcOrigin,
     contracts: {
-      "aegis-fleet": {
+      "onestub-fleet": {
         contractId: fleetId,
         wasmHash: fleetWasmHash,
-        label: "AegisPQ fleet manager (CAP-85 executable references)",
+        label: "Onestub fleet manager (CAP-85 executable references)",
         note: `root Dsa65 + Ed25519, vault tag ${TAG}`,
       },
-      "aegis-merchant": {
+      "onestub-merchant": {
         contractId: merchantId,
         wasmHash: merchantWasmHash,
-        label: "AegisPQ merchant receiver",
+        label: "Onestub merchant receiver",
         note: "native XLM SAC receipt book",
       },
-      "aegis-vault-v1": {
+      "onestub-vault-v1": {
         contractId: vault1Id,
         wasmHash: vaultWasmHash,
-        label: "aegis-vault v1",
-        note: "deployed by aegis-fleet via CAP-85 ExternalRef; root Dsa65 + Ed25519",
+        label: "onestub-vault v1",
+        note: "deployed by onestub-fleet via CAP-85 ExternalRef; root Dsa65 + Ed25519",
       },
-      "aegis-vault-v2": {
+      "onestub-vault-v2": {
         contractId: vault2Id,
         wasmHash: vaultWasmHash,
-        label: "aegis-vault v2 (opt-out pinned)",
+        label: "onestub-vault v2 (opt-out pinned)",
         note: "detached from fleet tag to pinned wasm",
       },
       "xlm-sac": {
@@ -2377,7 +2377,7 @@ async function main() {
     invariantsVerified,
     evidence: {
       wasmUploads: {
-        "aegis-vault": {
+        "onestub-vault": {
           path: vaultUpload.relativePath,
           wasmHash: vaultWasmHash,
           localSha256: vaultUpload.localHash,
@@ -2386,7 +2386,7 @@ async function main() {
           ledger: vaultUpload.result.ledger,
           feeStroops: vaultUpload.result.feeCharged,
         },
-        "aegis-merchant": {
+        "onestub-merchant": {
           path: merchantUpload.relativePath,
           wasmHash: merchantWasmHash,
           localSha256: merchantUpload.localHash,
@@ -2395,7 +2395,7 @@ async function main() {
           ledger: merchantUpload.result.ledger,
           feeStroops: merchantUpload.result.feeCharged,
         },
-        "aegis-fleet": {
+        "onestub-fleet": {
           path: fleetUpload.relativePath,
           wasmHash: fleetWasmHash,
           localSha256: fleetUpload.localHash,
@@ -2565,7 +2565,7 @@ async function main() {
       "Host CPU instructions, read bytes, write bytes and feeStroops are from real Soroban Testnet RPC simulateTransaction calls (minResourceFee, excluding inclusion fee).",
       "Ed25519 rows report both worker settle_invoice (account auth + token SAC transfer + merchant record_receipt) and source deposit_muxed (single persistent entry write) so writes are never compared blindly across dissimilar operations.",
       "ML-DSA rows simulate the owner set_budget(60000000) call with ML-DSA + Ed25519 root __check_auth authorization on each deployed vault.",
-      "Client sign/verify medians use 10 iterations: Ed25519 keypair sign/verify and ML-DSA root authorization entry signing plus FIPS 204 verification via @aegispq/sdk.",
+      "Client sign/verify medians use 10 iterations: Ed25519 keypair sign/verify and ML-DSA root authorization entry signing plus FIPS 204 verification via @onestub/sdk.",
     ],
   };
 
@@ -2579,7 +2579,7 @@ async function main() {
   const resultsPath = resolve(ROOT, "benches/results.json");
   const results = existsSync(resultsPath)
     ? JSON.parse(readFileSync(resultsPath, "utf8"))
-    : { schema: "aegispq.bench.v1" };
+    : { schema: "onestub.bench.v1" };
   results.host = {
     status: "testnet_verified",
     network: "testnet",
@@ -2590,10 +2590,10 @@ async function main() {
   writeFileSync(resultsPath, `${JSON.stringify(results, null, 2)}\n`);
 
   console.log("PASS Testnet proof verified");
-  console.log(`  aegis-fleet        ${fleetId}`);
-  console.log(`  aegis-merchant     ${merchantId}`);
-  console.log(`  aegis-vault-v1     ${vault1Id}`);
-  console.log(`  aegis-vault-v2     ${vault2Id}`);
+  console.log(`  onestub-fleet        ${fleetId}`);
+  console.log(`  onestub-merchant     ${merchantId}`);
+  console.log(`  onestub-vault-v1     ${vault1Id}`);
+  console.log(`  onestub-vault-v2     ${vault2Id}`);
   console.log(`  xlm-sac            ${xlmSac}`);
   console.log(`  transactions       ${transactions.length}`);
   console.log(`  wrote ${proofPath}`);

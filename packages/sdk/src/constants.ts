@@ -6,13 +6,13 @@
  */
 
 /** Mixed into every FIPS 204 verification context. */
-export const PROTOCOL_TAG = "AegisPQ:v1";
+export const PROTOCOL_TAG = "Onestub:v1";
 
 /** Prefix of the bytes the vault root key signs. */
-export const AUTH_MESSAGE_TAG = "AegisPQ:auth:v1";
+export const AUTH_MESSAGE_TAG = "Onestub:auth:v1";
 
 /** Prefix of every fleet operation message. */
-export const FLEET_MESSAGE_PREFIX = "AegisPQ:fleet:v1:";
+export const FLEET_MESSAGE_PREFIX = "Onestub:fleet:v1:";
 
 /** Fleet operation discriminants. Each is part of the signed message. */
 export const FleetOp = {

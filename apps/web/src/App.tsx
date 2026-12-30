@@ -1,9 +1,9 @@
 import { useReducer, type ReactNode } from "react";
-import { DEMO_INVOICES } from "@aegispq/sdk";
+import { DEMO_INVOICES } from "@onestub/sdk";
 import { runStory } from "./run";
 import { EMPTY, tell, xlm, type Story } from "./story";
 
-const REPO = "https://github.com/mevlanayalcin/aegispq-stellar";
+const REPO = "https://github.com/mevlanayalcin/onestub";
 const EXPLORER = "https://stellar.expert/explorer/testnet";
 
 function Tx({ hash }: { hash?: string }) {
@@ -202,7 +202,7 @@ export default function App() {
   return (
     <>
       <header className="top">
-        <span>AegisPQ</span>
+        <span>Onestub</span>
         <a href={REPO}>Source code</a>
       </header>
       <main>
@@ -263,11 +263,11 @@ export default function App() {
             </p>
           </div>
           <div>
-            <h2>What can an agent do?</h2>
+            <h2>What if an agent misbehaves?</h2>
             <p>
-              Pay an invoice the owner approved, to that supplier, for that amount, within its limit.
-              The owner approves with two signatures, one of them ML-DSA, which is designed to hold up
-              against quantum computers. An agent never has those keys.
+              The vault does the refusing, so a buggy or stolen agent still cannot pay twice, or pay
+              an invoice nobody approved. Approving takes two owner signatures, one of them ML-DSA,
+              which is designed to hold up against quantum computers.
             </p>
           </div>
           <div>

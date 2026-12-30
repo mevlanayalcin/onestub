@@ -8,7 +8,7 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-LOG_DIR="${TMPDIR:-/tmp}/aegispq-verify-$$"
+LOG_DIR="${TMPDIR:-/tmp}/onestub-verify-$$"
 mkdir -p "$LOG_DIR"
 trap 'rm -rf "$LOG_DIR"' EXIT
 
@@ -41,7 +41,7 @@ skip() {
   record "$1" "SKIPPED" "$2"
 }
 
-echo "AegisPQ verification matrix"
+echo "Onestub verification matrix"
 echo "repo: $ROOT"
 echo "date: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 echo "rust: $(rustc --version 2>/dev/null || echo missing)"
@@ -49,7 +49,7 @@ echo "node: $(node --version 2>/dev/null || echo missing)"
 echo
 
 [ -d node_modules ] || npm ci --no-audit --no-fund
-if [ "${AEGISPQ_OFFLINE:-0}" != "1" ]; then
+if [ "${ONESTUB_OFFLINE:-0}" != "1" ]; then
   cargo fetch --locked
 fi
 
@@ -70,19 +70,19 @@ else
 fi
 run "contract clippy (deny warnings)" clippy cargo clippy --workspace --all-targets --offline -- -D warnings
 run "threat matrix 21/21 + vertical slice IDs" matrix node tests/threat-matrix.mjs
-run "SDK tests" sdk-test npm test -w @aegispq/sdk
-run "CLI tests" cli-test npm test -w @aegispq/cli
-run "MCP tests" mcp-test npm test -w @aegispq/mcp
-run "web tests" web-test npm test -w @aegispq/web
+run "SDK tests" sdk-test npm test -w @onestub/sdk
+run "CLI tests" cli-test npm test -w @onestub/cli
+run "MCP tests" mcp-test npm test -w @onestub/mcp
+run "web tests" web-test npm test -w @onestub/web
 run "typecheck all workspaces" typecheck npm run typecheck --workspaces --if-present
 run "build SDK, CLI, MCP and web" build npm run build
 run "offline vertical slice" slice node tests/vertical-slice.mjs
 run "Protocol 30 local cost harness" bench node benches/protocol30-bench.mjs --json "$LOG_DIR/bench.json"
 
 if command -v stellar >/dev/null 2>&1; then
-  run "stellar contract build: vault" wasm-vault stellar contract build --manifest-path contracts/aegis-vault/Cargo.toml
-  run "stellar contract build: merchant" wasm-merchant stellar contract build --manifest-path contracts/aegis-merchant/Cargo.toml
-  run "stellar contract build: fleet" wasm-fleet stellar contract build --manifest-path contracts/aegis-fleet/Cargo.toml
+  run "stellar contract build: vault" wasm-vault stellar contract build --manifest-path contracts/onestub-vault/Cargo.toml
+  run "stellar contract build: merchant" wasm-merchant stellar contract build --manifest-path contracts/onestub-merchant/Cargo.toml
+  run "stellar contract build: fleet" wasm-fleet stellar contract build --manifest-path contracts/onestub-fleet/Cargo.toml
   run "embedded wasm matches the build" wasm-embed node scripts/embed-wasm.mjs --check
 else
   skip "stellar contract build" "stellar CLI not on PATH"
@@ -93,8 +93,8 @@ if [ -f "evidence/testnet/proof.json" ] && [ -f "evidence/testnet/benchmark.json
   if [ -s "$LOG_DIR/testnet-integrity" ]; then
     sed 's/^/  /' "$LOG_DIR/testnet-integrity"
   fi
-  if [ "${AEGISPQ_OFFLINE:-0}" = "1" ]; then
-    skip "Live Testnet RPC / archival Horizon check" "AEGISPQ_OFFLINE=1"
+  if [ "${ONESTUB_OFFLINE:-0}" = "1" ]; then
+    skip "Live Testnet RPC / archival Horizon check" "ONESTUB_OFFLINE=1"
   else
     start=$(date +%s)
     node scripts/check-testnet-proof.mjs --live >"$LOG_DIR/testnet-live" 2>&1

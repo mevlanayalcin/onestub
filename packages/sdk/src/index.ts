@@ -1,5 +1,5 @@
 /**
- * @aegispq/sdk
+ * @onestub/sdk
  *
  * Public surface:
  *  - ML-DSA keygen / sign / verify with FIPS 204 contexts

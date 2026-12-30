@@ -21,17 +21,17 @@ import {
   MlDsaLevels,
   toHex,
   type MlDsaLevel,
-} from "@aegispq/sdk";
+} from "@onestub/sdk";
 
 interface RootKeyFile {
-  schema: "aegispq.root.v1";
+  schema: "onestub.root.v1";
   level: MlDsaLevel;
   publicKey: string;
   secretKey: string;
 }
 
 interface Ed25519KeyFile {
-  schema: "aegispq.ed25519.v1";
+  schema: "onestub.ed25519.v1";
   publicKey: string;
   secretKey: string;
 }
@@ -81,18 +81,18 @@ export function generateKeystore(params: {
   const workerPublicKey = worker.publicKey();
 
   const rootDoc: RootKeyFile = {
-    schema: "aegispq.root.v1",
+    schema: "onestub.root.v1",
     level: params.level,
     publicKey: rootPublicKey,
     secretKey: toHex(root.secretKey),
   };
   const cosignerDoc: Ed25519KeyFile = {
-    schema: "aegispq.ed25519.v1",
+    schema: "onestub.ed25519.v1",
     publicKey: cosignerPublicKey,
     secretKey: toHex(new Uint8Array(cosigner.rawSecretKey())),
   };
   const workerDoc: Ed25519KeyFile = {
-    schema: "aegispq.ed25519.v1",
+    schema: "onestub.ed25519.v1",
     publicKey: workerPublicKey,
     secretKey: toHex(new Uint8Array(worker.rawSecretKey())),
   };

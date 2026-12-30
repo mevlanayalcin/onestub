@@ -1,4 +1,4 @@
-# AegisPQ: Threat Model and Verification Matrix
+# Onestub: Threat Model and Verification Matrix
 
 Every row names a test that exists in this repository. `tests/threat-matrix.mjs`
 parses this table and fails when an ID is missing from `contracts/`, so the
@@ -6,7 +6,7 @@ matrix cannot drift away from the code.
 
 | # | Threat | Invariant violated | Mitigation | Test case ID |
 |---|--------|--------------------|------------|--------------|
-| 1 | ML-DSA signature replay across networks | Domain separation of signatures | Context = `sha256(network_id ‖ contract_address ‖ "AegisPQ:v1")` passed to every `ml_dsa_*_verify` | `test_replay_cross_network_rejected` |
+| 1 | ML-DSA signature replay across networks | Domain separation of signatures | Context = `sha256(network_id ‖ contract_address ‖ "Onestub:v1")` passed to every `ml_dsa_*_verify` | `test_replay_cross_network_rejected` |
 | 2 | Replay across vault instances | Per-contract binding | Contract address is inside the context; distinct vaults reject each other's signatures | `test_replay_cross_vault_rejected` |
 | 3 | Parameter-set downgrade (Dsa87 signature verified as Dsa44) | Level agility without confusion | `MlDsaLevel` is inside the signed message; dispatch uses the stored level only | `test_level_confusion_rejected` |
 | 4 | OR-mode bypass of the hybrid co-signer | AND-mode for admin, upgrade and high value | Both ML-DSA and Ed25519/secp256r1 are required; no skip path exists | `test_hybrid_and_mode_enforced` |

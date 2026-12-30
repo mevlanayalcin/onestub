@@ -1,5 +1,5 @@
 {
-  "schema": "aegispq.state.v1",
+  "schema": "onestub.state.v1",
   "network": "offline fixture (Testnet-shaped, no chain data)",
   "vault": "CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD2KM",
   "token": "CABAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAEAQCAIBAFNSZ",

@@ -1,5 +1,5 @@
 /**
- * Domain separation shared with `contracts/aegis-vault/src/auth.rs`.
+ * Domain separation shared with `contracts/onestub-vault/src/auth.rs`.
  *
  * A signature is bound to:
  *   - the network (Stellar network id = sha256(passphrase)),
@@ -23,7 +23,7 @@ export function networkId(passphrase: string): Uint8Array {
 }
 
 /**
- * FIPS 204 context: `sha256(network_id || contract_address_xdr || "AegisPQ:v1")`.
+ * FIPS 204 context: `sha256(network_id || contract_address_xdr || "Onestub:v1")`.
  *
  * The contract calls `Address::to_xdr(env)`, and `ToXdr` in `soroban-sdk`
  * serializes the value in its **`ScVal`** form, not as a bare `ScAddress`.
@@ -51,7 +51,7 @@ export function domainContext(params: {
 
 /**
  * The bytes the vault root key signs:
- * `"AegisPQ:auth:v1" || level_tag || signature_payload`.
+ * `"Onestub:auth:v1" || level_tag || signature_payload`.
  *
  * `signature_payload` is the 32-byte hash the host computes for a Soroban
  * authorization entry. Signing the host payload directly would let a signature
@@ -72,7 +72,7 @@ export function authMessage(
 
 /**
  * Fleet operations are plain messages, not Soroban auth entries:
- * `"AegisPQ:fleet:v1:" || op || <operation specific fields> || nonce(be64) || expiry_ledger(be32)`.
+ * `"Onestub:fleet:v1:" || op || <operation specific fields> || nonce(be64) || expiry_ledger(be32)`.
  */
 export function fleetMessage(
   op: number,
@@ -81,7 +81,7 @@ export function fleetMessage(
   expiryLedger: number,
 ): Uint8Array {
   const prefix = new Uint8Array(18);
-  prefix.set(te("AegisPQ:fleet:v1:"), 0);
+  prefix.set(te("Onestub:fleet:v1:"), 0);
   prefix[17] = op;
   return concat(prefix, ...fields, u64Bytes(nonce), u32Bytes(expiryLedger));
 }

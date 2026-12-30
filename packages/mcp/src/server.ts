@@ -11,7 +11,7 @@
 import { TOOLS, callTool, type ToolContext } from "./tools.js";
 
 export const PROTOCOL_VERSION = "2024-11-05";
-export const SERVER_NAME = "aegispq-mcp";
+export const SERVER_NAME = "onestub-mcp";
 export const SERVER_VERSION = "0.1.0";
 
 export interface JsonRpcRequest {

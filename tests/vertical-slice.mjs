@@ -17,7 +17,7 @@ import {
   evaluateSettlement,
   parseState,
   settlementContext,
-} from "@aegispq/sdk";
+} from "@onestub/sdk";
 
 const AlreadyPaid = VaultError.AlreadyPaid;
 
@@ -111,4 +111,4 @@ if (duplicate.numeric !== AlreadyPaid) {
   console.error("FAIL AlreadyPaid numeric code drifted from constants.ts");
   process.exit(1);
 }
-console.log(`PASS  AlreadyPaid numeric code ${AlreadyPaid} matches contracts/aegis-vault/src/error.rs`);
+console.log(`PASS  AlreadyPaid numeric code ${AlreadyPaid} matches contracts/onestub-vault/src/error.rs`);
